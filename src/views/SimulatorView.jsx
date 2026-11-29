@@ -3,11 +3,17 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Box, Calculator, LineChart } from 'lucide-react';
 import ControlsPanel from '../components/ControlsPanel';
 import Canvas2D from '../components/Canvas2D';
-import Canvas3D from '../components/Canvas3D';
+
 import IntegralLatex from '../components/IntegralLatex';
 import MobileBottomSheet from '../components/MobileBottomSheet';
 import { useSimulator } from '../hooks/useSimulator';
 import { useViewportMetrics } from '../hooks/useViewport';
+
+const LazyCanvas3D = React.lazy(() => import('../components/Canvas3D'));
+const loading = <p role="status" className="p-3 text-sm">Cargando visor…</p>;
+function Canvas3D(props) {
+  return <React.Suspense fallback={loading}><LazyCanvas3D {...props} /></React.Suspense>;
+}
 
 const MOBILE_STAGE_TABS = [
   { id: '3d', label: 'Visor 3D', icon: Box },
@@ -23,10 +29,11 @@ const MOBILE_STAGE_TABS = [
  * - En escritorio (>= 768px): Cockpit de 3 columnas (100vh Zero-Scroll).
  */
 const SimulatorView = memo(function SimulatorView({ isActive = true }) {
-  const sim = useSimulator(isActive);
   const { isMobile, isPortrait } = useViewportMetrics();
   const [mobileStage, setMobileStage] = useState('3d');
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+
+  const sim = useSimulator(isActive, !isMobile || mobileStage === '2d' || (!isPortrait && mobileStage === '3d'));
 
   const handleTogglePlay = useCallback(() => {
     if (!sim.isPlaying && sim.angleDeg >= 360) {
@@ -131,7 +138,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     opacity: sim.opacity,
     cameraStateRef: sim.cameraStateRef,
     cameraResetNonce: sim.cameraResetNonce,
-    isVisible: isActive && (!isMobile || mobileStage === '3d'),
+    isVisible: isActive && (!isMobile || mobileStage === '3d' || (!isPortrait && mobileStage === '2d')),
     isDraftLod: sim.isAdjustingAxis,
   };
 
@@ -144,9 +151,14 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     warning: sim.integralData.warning,
   };
 
+  const formulas = sim.integralReady ? <IntegralLatex {...latexProps} /> : <p role="status">Calculando integral…</p>;
+  const plot = sim.plot ? <Canvas2D {...canvas2DProps} plot={sim.plot} /> : loading;
+  const error = sim.calculationError && <p role="alert" className="absolute top-1 z-20 rounded bg-white px-3 text-rose-700">{sim.calculationError}</p>;
+
   if (isMobile) {
     return (
-      <div className="w-full h-[calc(100dvh-60px)] flex flex-col overflow-hidden px-2.5 pt-2 pb-[70px] gap-2">
+      <div className="w-full h-full flex flex-col overflow-hidden px-2.5 pt-2 pb-[70px] gap-2">
+        {error}
         {/* Selector segmentado de escenario móvil (>= 44px de altura táctil) */}
         <div
           role="tablist"
@@ -193,7 +205,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
 
             {(mobileStage === '2d' || (!isPortrait && mobileStage !== 'formulas')) && (
               <div className="w-full h-full min-h-0 overflow-hidden">
-                <Canvas2D {...canvas2DProps} />
+                {plot}
               </div>
             )}
 
@@ -207,7 +219,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
                   transition={{ duration: 0.18 }}
                   className="w-full h-full min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
                 >
-                  <IntegralLatex {...latexProps} />
+                  {formulas}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -230,7 +242,8 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
   }
 
   return (
-    <div className="w-full h-[calc(100vh-76px)] overflow-hidden p-4 grid grid-cols-12 gap-4">
+    <div className="relative w-full h-[calc(100vh-76px)] overflow-hidden p-4 grid grid-cols-12 gap-4">
+      {error}
       {/* 1. Panel de Control: col-span-3 con scroll interno independiente */}
       <div className="col-span-4 lg:col-span-3 h-full max-h-full min-h-0 overflow-y-auto overscroll-contain">
         <ControlsPanel {...controlsProps} />
@@ -239,7 +252,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
       {/* 2 & 3. Visores Cartesiano 2D y WebGL 3D apilados verticalmente */}
       <main className="col-span-4 lg:col-span-5 xl:col-span-6 h-full max-h-full min-h-0 flex flex-col gap-4 overflow-hidden">
         <div className="h-1/2 min-h-0 w-full overflow-hidden">
-          <Canvas2D {...canvas2DProps} />
+          {plot}
         </div>
 
         <div className="h-1/2 min-h-0 w-full overflow-hidden">
@@ -249,7 +262,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
 
       {/* 4. Panel de Fórmulas y Paso a Paso */}
       <aside className="col-span-4 lg:col-span-4 xl:col-span-3 h-full max-h-full min-h-0 overflow-hidden">
-        <IntegralLatex {...latexProps} />
+        {formulas}
       </aside>
     </div>
   );

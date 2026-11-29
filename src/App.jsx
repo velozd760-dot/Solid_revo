@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 import MathBackground from './components/MathBackground';
 import ConstellationBackground from './components/ConstellationBackground';
-import SimulatorView from './views/SimulatorView';
-import TheoryView from './views/TheoryView';
-import ChallengesView from './views/ChallengesView';
+const SimulatorView = React.lazy(() => import('./views/SimulatorView'));
+const TheoryView = React.lazy(() => import('./views/TheoryView'));
+const ChallengesView = React.lazy(() => import('./views/ChallengesView'));
 
 const NAV_TABS = [
   {
@@ -459,6 +459,7 @@ export default function App() {
   return (
     <div
       translate="no"
+      data-simulator={isSimulator || undefined}
       className="notranslate w-full min-h-[100dvh] md:h-screen flex flex-col overflow-x-clip md:overflow-hidden text-slate-800 font-sans relative"
     >
       {/* Fondo claro interactivo en la zona de contenido */}
@@ -580,14 +581,16 @@ export default function App() {
                   : 'max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-8'
             }
           >
-            {activeTab === 'theory' && <TheoryView onNavigate={handleNavigate} />}
-            {activeTab === 'simulator' && (
-              <SimulatorView
-                key={simulatorSession}
-                isActive={activeTab === 'simulator'}
-              />
-            )}
-            {activeTab === 'challenges' && <ChallengesView onNavigate={handleNavigate} />}
+            <React.Suspense fallback={<p role="status" className="p-4">Cargando vista…</p>}>
+              {activeTab === 'theory' && <TheoryView onNavigate={handleNavigate} />}
+              {activeTab === 'simulator' && (
+                <SimulatorView
+                  key={simulatorSession}
+                  isActive={activeTab === 'simulator'}
+                />
+              )}
+              {activeTab === 'challenges' && <ChallengesView onNavigate={handleNavigate} />}
+            </React.Suspense>
           </motion.div>
         </AnimatePresence>
       </section>

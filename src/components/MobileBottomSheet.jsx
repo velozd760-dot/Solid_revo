@@ -1,5 +1,5 @@
-import React, { memo, useCallback, useEffect } from 'react';
-import { AnimatePresence, motion, useDragControls } from 'framer-motion';
+import React, { memo, useCallback, useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { Pause, Play, SlidersHorizontal, ChevronUp, X } from 'lucide-react';
 
 /**
@@ -18,6 +18,34 @@ const MobileBottomSheet = memo(function MobileBottomSheet({
   children,
 }) {
   const dragControls = useDragControls();
+
+  const sheet = useRef(null);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!isOpen || !viewport) return;
+    const fitSheet = () => {
+      const panel = sheet.current;
+      if (!panel) return;
+      panel.style.maxHeight = Math.min(window.innerHeight * 0.84, viewport.height) + 'px';
+      panel.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
+      const field = document.activeElement;
+      if (panel.contains(field) && field.matches('input,select')) {
+        const scroller = panel.lastElementChild;
+        const bounds = scroller.getBoundingClientRect();
+        const rect = field.getBoundingClientRect();
+        if (rect.bottom > bounds.bottom) scroller.scrollTop += rect.bottom - bounds.bottom;
+        else if (rect.top < bounds.top) scroller.scrollTop += rect.top - bounds.top;
+      }
+    };
+    fitSheet();
+    viewport.addEventListener('resize', fitSheet);
+    viewport.addEventListener('scroll', fitSheet);
+    return () => {
+      viewport.removeEventListener('resize', fitSheet);
+      viewport.removeEventListener('scroll', fitSheet);
+    };
+  }, [isOpen]);
 
   const handleClose = useCallback(() => {
     onOpenChange(false);
@@ -98,13 +126,14 @@ const MobileBottomSheet = memo(function MobileBottomSheet({
 
             <motion.section
               key="mobile-sheet-drawer"
+              ref={sheet}
               role="dialog"
               aria-modal="true"
               aria-label="Panel de controles del simulador"
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.9 }}
+              transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 360, damping: 34, mass: 0.9 }}
               drag="y"
               dragControls={dragControls}
               dragListener={false}

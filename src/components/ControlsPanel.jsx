@@ -127,6 +127,15 @@ const ControlsPanel = memo(function ControlsPanel({
   isBottomSheet = false,
   onCloseSheet,
 }) {
+  const lastPulse = useRef(-Infinity);
+  const pulse = () => {
+    if (!isBottomSheet || !navigator.vibrate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const now = performance.now();
+    if (now - lastPulse.current >= 70) {
+      navigator.vibrate(10);
+      lastPulse.current = now;
+    }
+  };
   const [localTab, setLocalTab] = useState(DEFAULT_SIMULATOR_STATE.panelTab);
   const [localPreset, setLocalPreset] = useState(DEFAULT_SIMULATOR_STATE.preset);
   const [localCutAnglePref, setLocalCutAnglePref] = useState(DEFAULT_SIMULATOR_STATE.cutAnglePref);
@@ -419,6 +428,7 @@ const ControlsPanel = memo(function ControlsPanel({
           </label>
           <select
             className="w-full min-h-[44px] md:min-h-[38px] bg-white border border-slate-200 rounded-xl md:rounded-lg px-3 py-2 text-base md:text-xs text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+            aria-label="Ejemplos didácticos"
             value={preset}
             onChange={handlePresetSelect}
           >
@@ -446,6 +456,7 @@ const ControlsPanel = memo(function ControlsPanel({
               </div>
               <input
                 type="text"
+                aria-label="Función f(x)"
                 value={expression}
                 onChange={(e) => setExpression(e.target.value)}
                 placeholder="ej. sqrt(x), x^2, sin(x)"
@@ -476,6 +487,7 @@ const ControlsPanel = memo(function ControlsPanel({
                   </div>
                   <input
                     type="text"
+                    aria-label="Función g(x)"
                     value={gExpression}
                     onChange={(e) => setGExpression(e.target.value)}
                     placeholder="ej. x^2, 0.5*x, -1"
@@ -498,6 +510,7 @@ const ControlsPanel = memo(function ControlsPanel({
                 <label className="text-xs text-slate-600 font-medium">Límite inf. (a)</label>
                 <input
                   type="text"
+                  aria-label="Límite inferior a"
                   value={aStr}
                   onChange={(e) => setAStr(e.target.value)}
                   spellCheck={false}
@@ -508,6 +521,7 @@ const ControlsPanel = memo(function ControlsPanel({
                 <label className="text-xs text-slate-600 font-medium">Límite sup. (b)</label>
                 <input
                   type="text"
+                  aria-label="Límite superior b"
                   value={bStr}
                   onChange={(e) => setBStr(e.target.value)}
                   spellCheck={false}
@@ -566,6 +580,7 @@ const ControlsPanel = memo(function ControlsPanel({
                   min="-5"
                   max="5"
                   step="0.2"
+                  aria-label="Desplazamiento del eje k"
                   value={displayedOffset}
                   onPointerDown={handleOffsetPointerDown}
                   onPointerUp={finalizeOffsetDrag}
@@ -615,8 +630,9 @@ const ControlsPanel = memo(function ControlsPanel({
                 min={rangeA}
                 max={rangeB}
                 step={(rangeB - rangeA) / 400 || 0.01}
+                aria-label="Posición del elemento diferencial"
                 value={xi}
-                onChange={(e) => setXi(parseFloat(e.target.value))}
+                onChange={(e) => { pulse(); setXi(e.target.valueAsNumber); }}
                 className="w-full accent-amber-500 cursor-pointer"
               />
               <p className="text-[11px] text-slate-500">
@@ -636,8 +652,9 @@ const ControlsPanel = memo(function ControlsPanel({
                 min="4"
                 max="120"
                 step="2"
+                aria-label="Número de cortes N"
                 value={slicesCount}
-                onChange={(e) => setSlicesCount(parseInt(e.target.value, 10))}
+                onChange={(e) => { pulse(); setSlicesCount(e.target.valueAsNumber); }}
                 className="w-full accent-blue-600 cursor-pointer"
               />
             </div>
@@ -845,6 +862,7 @@ const ControlsPanel = memo(function ControlsPanel({
                 min="0.1"
                 max="1.0"
                 step="0.05"
+                aria-label="Opacidad"
                 value={opacity}
                 onChange={(e) => setOpacity(parseFloat(e.target.value))}
                 className="w-full accent-blue-600 cursor-pointer"
@@ -904,6 +922,7 @@ const ControlsPanel = memo(function ControlsPanel({
               min="0"
               max="360"
               step="1"
+              aria-label="Ángulo de revolución"
               value={angleDeg}
               onChange={handleAngleSliderChange}
               className="flex-1 min-w-0 accent-blue-600 cursor-pointer"

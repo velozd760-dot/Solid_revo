@@ -8,6 +8,7 @@ export default defineConfig({
     tailwindcss(),
     react()
   ],
+  worker: { format: 'es' },
   server: {
     host: '0.0.0.0',
     port: 3000,

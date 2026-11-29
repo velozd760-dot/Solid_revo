@@ -28,6 +28,8 @@ import {
   Trophy,
   UserCheck,
 } from 'lucide-react';
+import { extraBatches } from '../math/challengeBatches';
+import ProfileIllustration from './ProfileIllustration';
 import KatexBlock from './KatexBlock';
 import { GLASS_CLEAR, GLASS_CLEAR_INNER } from './GlassCard';
 import { submitChallengeGrade } from '../services/gradeSubmissionService';
@@ -241,7 +243,7 @@ const INITIAL_CARDS = [
     groupId: 'arandela',
     category: 'Fórmula Integral',
     tex: 'V = \\pi \\int_{0}^{1} \\left[(\\sqrt{x})^{2} - (x^{2})^{2}\\right] dx',
-    caption: 'Resta de radios R² − r² = 3π/10',
+    caption: 'Volumen entre las curvas · V = 3π/10 u³',
   },
 ];
 
@@ -251,7 +253,19 @@ const CATEGORY_STYLES = {
   'Sólido 3D': 'bg-amber-50 text-amber-800 border-amber-300',
 };
 
-const TOTAL_CARDS = INITIAL_CARDS.length;
+const batches = [{ groups: CHALLENGE_GROUPS, cards: INITIAL_CARDS }, ...extraBatches];
+const batchKey = 'solid_revo_last_challenge_batch';
+
+function lastBatch() {
+  try { return sessionStorage.getItem(batchKey); } catch { return null; }
+}
+
+function deal(previous) {
+  const candidates = batches.map((_, i) => i).filter(i => String(i) !== String(previous));
+  const index = candidates[Math.floor(Math.random() * candidates.length)];
+  const { groups, cards } = batches[index];
+  return { index, groups, deck: shuffleCards(cards) };
+}
 const MAX_SCORE = 100;
 const CHALLENGE_TOPIC = 'Duelo de Cartas: Sólidos de Revolución';
 const STUDENT_PROFILE_KEY = 'solid_revo_challenge_student';
@@ -325,8 +339,9 @@ const CardInnerContent = memo(function CardInnerContent({ card, compact = false,
       </div>
 
       <div className="my-auto flex flex-col items-center justify-center w-full text-center min-h-0 overflow-hidden">
-        {card.svgType === '2d' && <Graph2DSvg variant={card.variant} compact={compact} />}
-        {card.svgType === '3d' && <Solid3DSvg variant={card.variant} compact={compact} />}
+        {card.profile && <ProfileIllustration card={card} compact={compact} />}
+        {!card.profile && card.svgType === '2d' && <Graph2DSvg variant={card.variant} compact={compact} />}
+        {!card.profile && card.svgType === '3d' && <Solid3DSvg variant={card.variant} compact={compact} />}
         {card.tex && (
           <div
             className={`w-full ${
@@ -580,7 +595,12 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
   const activeAttemptIdRef = useRef(null);
   const isMountedRef = useRef(true);
 
-  const [deck, setDeck] = useState(() => shuffleCards(INITIAL_CARDS));
+  const [round, setRound] = useState(() => deal(lastBatch()));
+  const { index, groups, deck } = round;
+  const cardCount = deck.length;
+  useEffect(() => {
+    try { sessionStorage.setItem(batchKey, String(index)); } catch { /* Almacenamiento opcional. */ }
+  }, [index]);
   const [placedByGroup, setPlacedByGroup] = useState(() => ({}));
   const [attempts, setAttempts] = useState(0);
   const [activeCard, setActiveCard] = useState(null);
@@ -624,8 +644,8 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
   // Contadores reactivos
   const matchedPairsCount = useMemo(
     () =>
-      CHALLENGE_GROUPS.filter((g) => (placedByGroup[g.groupId]?.length || 0) === 2).length,
-    [placedByGroup]
+      groups.filter((g) => (placedByGroup[g.groupId]?.length || 0) === 2).length,
+    [placedByGroup, groups]
   );
 
   const lockedIds = useMemo(() => {
@@ -646,14 +666,14 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
 
   // Congela el puntaje, intentos y duración exacta en cuanto se completan los 4 desafíos
   useEffect(() => {
-    if (matchedPairsCount === CHALLENGE_GROUPS.length && !completionSnapshot) {
+    if (matchedPairsCount === groups.length && !completionSnapshot) {
       const elapsedSec = Math.max(
         1,
         Math.round((Date.now() - roundStartMsRef.current) / 1000)
       );
-      const safeAttempts = Math.max(TOTAL_CARDS, attempts);
-      const mistakes = Math.max(0, safeAttempts - TOTAL_CARDS);
-      const score = Math.round((TOTAL_CARDS / safeAttempts) * MAX_SCORE);
+      const safeAttempts = Math.max(cardCount, attempts);
+      const mistakes = Math.max(0, safeAttempts - cardCount);
+      const score = Math.round((cardCount / safeAttempts) * MAX_SCORE);
       const percentage = Number(((score / MAX_SCORE) * 100).toFixed(1));
       const attemptId = `duel-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -668,7 +688,7 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
         timeElapsedSeconds: elapsedSec,
       });
     }
-  }, [attempts, completionSnapshot, matchedPairsCount]);
+  }, [attempts, completionSnapshot, matchedPairsCount, groups, cardCount]);
 
   const fireVictoryCelebration = useCallback((finalAttempts) => {
     const colors = ['#2563eb', '#10b981', '#fbbf24', '#fde047', '#ffffff'];
@@ -719,15 +739,15 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
           const updatedGroup = [...current, card];
           const nextState = { ...prev, [targetGroupId]: updatedGroup };
 
-          const totalCompleted = CHALLENGE_GROUPS.filter(
+          const totalCompleted = groups.filter(
             (g) => (nextState[g.groupId]?.length || 0) === 2
           ).length;
 
-          if (totalCompleted === CHALLENGE_GROUPS.length) {
+          if (totalCompleted === groups.length) {
             setTimeout(() => fireVictoryCelebration(nextAttempts), 120);
           } else if (updatedGroup.length === 2) {
             toast.success('¡Desafío completado (2/2)!', {
-              description: `${CHALLENGE_GROUPS.find((g) => g.groupId === targetGroupId)?.title}`,
+              description: `${groups.find((g) => g.groupId === targetGroupId)?.title}`,
               duration: 2400,
             });
           }
@@ -748,7 +768,7 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
         }, 480);
       }
     },
-    [attempts, fireVictoryCelebration, placedByGroup]
+    [attempts, fireVictoryCelebration, placedByGroup, groups]
   );
 
   // Interacción por Clic: Seleccionar / Cambiar carta
@@ -813,11 +833,11 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
     setSelectedCardId(null);
     setShakingZone(null);
     setShakingCardId(null);
-    setDeck(shuffleCards(INITIAL_CARDS));
-    toast('Partida reiniciada: 8 cartas mezcladas', {
+    setRound(deal(index));
+    toast('Nuevo desafío con 8 cartas', {
       duration: 2000,
     });
-  }, []);
+  }, [index]);
 
   const handleSubmitGrade = useCallback(
     async (e) => {
@@ -839,12 +859,12 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
         attemptId:
           activeAttemptIdRef.current ||
           `duel-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        attempts: Math.max(TOTAL_CARDS, attempts),
-        mistakes: Math.max(0, attempts - TOTAL_CARDS),
-        score: Math.round((TOTAL_CARDS / Math.max(TOTAL_CARDS, attempts)) * MAX_SCORE),
+        attempts: Math.max(cardCount, attempts),
+        mistakes: Math.max(0, attempts - cardCount),
+        score: Math.round((cardCount / Math.max(cardCount, attempts)) * MAX_SCORE),
         maxScore: MAX_SCORE,
         percentage: Number(
-          ((TOTAL_CARDS / Math.max(TOTAL_CARDS, attempts)) * 100).toFixed(1)
+          ((cardCount / Math.max(cardCount, attempts)) * 100).toFixed(1)
         ),
         timeElapsedSeconds: Math.max(
           1,
@@ -869,7 +889,7 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
           maxScore: snapshot.maxScore,
           timeElapsedSeconds: snapshot.timeElapsedSeconds,
           topic: CHALLENGE_TOPIC,
-          details: `4/4 desafíos completados (Esfera, Cono, Trompeta Parabólica, Arandela) · ${TOTAL_CARDS}/${TOTAL_CARDS} cartas en ${snapshot.attempts} intentos (${snapshot.mistakes === 1 ? '1 error' : `${snapshot.mistakes} errores`})`,
+          details: `4/4 desafíos completados (${groups.map(g => g.title.replace(/^\d+\. /, '')).join(', ')}) · ${cardCount}/${cardCount} cartas en ${snapshot.attempts} intentos (${snapshot.mistakes === 1 ? '1 error' : `${snapshot.mistakes} errores`})`,
         },
         {
           signal: controller.signal,
@@ -905,13 +925,13 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
         });
       }
     },
-    [attempts, completionSnapshot, studentId, studentName, syncStatus]
+    [attempts, completionSnapshot, studentId, studentName, syncStatus, groups, cardCount]
   );
 
   const displayAttempts = completionSnapshot?.attempts ?? attempts;
   const displayScore =
     completionSnapshot?.score ??
-    Math.round((TOTAL_CARDS / Math.max(TOTAL_CARDS, attempts)) * MAX_SCORE);
+    Math.round((cardCount / Math.max(cardCount, attempts)) * MAX_SCORE);
   const displayPercentage =
     completionSnapshot?.percentage ??
     Number(((displayScore / MAX_SCORE) * 100).toFixed(1));
@@ -949,7 +969,7 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
                 : 'Haz clic en una carta (o arrástrala) hacia su desafío correspondiente.'}
             </p>
           </div>
-          {matchedPairsCount === CHALLENGE_GROUPS.length && (
+          {matchedPairsCount === groups.length && (
             <span className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 text-white rounded-full px-3 py-1 shadow-sm shrink-0">
               <Sparkles className="w-3.5 h-3.5 text-amber-200" /> ¡Completado 4/4!
             </span>
@@ -963,7 +983,7 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
             <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
             <span className="text-xs font-semibold text-slate-600">Aciertos:</span>
             <span className="text-sm font-extrabold font-mono text-blue-700 tabular-nums">
-              {matchedPairsCount}/{CHALLENGE_GROUPS.length}
+              {matchedPairsCount}/{groups.length}
             </span>
           </div>
 
@@ -1017,7 +1037,7 @@ const CardDuel = memo(function CardDuel({ onNavigate }) {
             </div>
 
             <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5">
-              {CHALLENGE_GROUPS.map((group) => (
+              {groups.map((group) => (
                 <SolutionDropZone
                   key={group.groupId}
                   group={group}

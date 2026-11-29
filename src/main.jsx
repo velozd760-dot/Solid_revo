@@ -1,4 +1,5 @@
 import React, { StrictMode } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.jsx';
@@ -127,7 +128,7 @@ class ErrorBoundary extends React.Component {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <MotionConfig reducedMotion="user"><App /></MotionConfig>
     </ErrorBoundary>
   </StrictMode>
 );

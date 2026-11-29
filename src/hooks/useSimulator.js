@@ -7,14 +7,9 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useMathParser } from './useMathParser';
 import { useDebouncedValue } from './useDebouncedValue';
-import { analyzeExpression, parseBound } from '../math/expressionTools';
-import {
-  computeRiemannSlices,
-  computeVolume,
-  isIntegrandLinear,
-  sampleOffsetForMode,
-} from '../math/calculusEngine';
-import { buildIntegralSteps } from '../math/symbolicEngine';
+import { resolveRange } from '../math/integrationRange';
+import { sampleOffsetForMode } from '../math/calculusEngine';
+import { useCalculusQueue, useCalculation } from './useCalculusQueue';
 
 const zeroFn = () => 0;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -63,102 +58,6 @@ const DEFAULT_INTEGRAL_CONFIG = Object.freeze({
   axisOffset: DEFAULT_SIMULATOR_STATE.axisOffset,
 });
 
-/** Interpreta los límites de integración (texto) y los ordena de menor a mayor. */
-function resolveRange(aStr, bStr) {
-  const a = parseBound(aStr);
-  const b = parseBound(bStr);
-  const aOk = Number.isFinite(a);
-  const bOk = Number.isFinite(b);
-
-  if (!aOk || !bOk) {
-    return { a: 0, b: 1, aStr: '0', bStr: '1', aOk, bOk, ok: false, message: 'Límite no válido. Usa números o expresiones como pi/2.' };
-  }
-  if (a === b) {
-    return { a: 0, b: 1, aStr: '0', bStr: '1', aOk, bOk, ok: false, message: 'Los límites deben ser distintos.' };
-  }
-  if (a > b) {
-    return { a: b, b: a, aStr: bStr, bStr: aStr, aOk, bOk, ok: true, message: 'a > b: se intercambiaron los límites.' };
-  }
-  return { a, b, aStr, bStr, aOk, bOk, ok: true, message: '' };
-}
-
-/** Cálculo (diferido) del volumen y del planteamiento paso a paso. */
-function computeIntegralData({ expression, useG, gExpression, aStr, bStr, axis, axisOffset }) {
-  const fInfo = analyzeExpression(expression);
-  const gInfo = useG ? analyzeExpression(gExpression) : null;
-  const range = resolveRange(aStr, bStr);
-
-  const problems = [];
-  if (!fInfo.isValid) problems.push(`f(x): ${fInfo.error}`);
-  if (useG && !gInfo.isValid) problems.push(`g(x): ${gInfo.error}`);
-  if (!range.ok) problems.push(range.message);
-
-  if (problems.length > 0) {
-    return {
-      steps: {
-        method: axis === 'x' ? 'washers' : 'shells',
-        title: 'Revisa los datos de entrada',
-        axisLabel: `${axis === 'x' ? 'y' : 'x'} = ${axisOffset}`,
-        general:
-          axis === 'x'
-            ? 'V = \\pi \\int_{a}^{b} \\left[ R(x)^{2} - r(x)^{2} \\right] dx'
-            : 'V = 2\\pi \\int_{a}^{b} \\rho(x)\\, h(x)\\, dx',
-        notes: problems,
-      },
-      fullVolume: 0,
-      warning: null,
-    };
-  }
-
-  const f = fInfo.fn;
-  const g = useG ? gInfo.fn : zeroFn;
-  const { fullVolume: simpsonVolume, invalidFraction } = computeVolume({
-    f,
-    g,
-    a: range.a,
-    b: range.b,
-    axis,
-    axisOffset,
-  });
-
-  const steps = buildIntegralSteps({
-    fInfo,
-    gInfo,
-    hasG: useG,
-    aStr: range.aStr,
-    bStr: range.bStr,
-    a: range.a,
-    b: range.b,
-    axis,
-    axisOffset,
-    fullVolume: simpsonVolume,
-  });
-
-  const exactFullVolume = steps.exactNumeric ?? simpsonVolume;
-
-  return {
-    steps,
-    fullVolume: exactFullVolume,
-    warning:
-      invalidFraction > 0.001
-        ? 'f(x) o g(x) no está definida en parte de [a, b]: esas zonas se omiten en el volumen.'
-        : range.message || null,
-  };
-}
-
-const EMPTY_EXACT_VOLUME = Object.freeze({
-  fullVolume: 0,
-  invalidFraction: 0,
-  isLinearIntegrand: false,
-});
-
-const EMPTY_RIEMANN_STATS = Object.freeze({
-  vApprox: 0,
-  vExact: 0,
-  relErrorPct: 0,
-  isLinearIntegrand: false,
-});
-
 const EMPTY_RIEMANN_SLICES = Object.freeze([]);
 
 const EMPTY_INTEGRAL_DATA = {
@@ -182,7 +81,7 @@ const isSameIntegralConfig = (a, b) =>
   a.axis === b.axis &&
   a.axisOffset === b.axisOffset;
 
-export function useSimulator(isActive = true) {
+export function useSimulator(isActive = true, needsPlot = true) {
   // Parámetros matemáticos (inicializados desde DEFAULT_SIMULATOR_STATE)
   const [expression, setExpressionState] = useState(DEFAULT_SIMULATOR_STATE.expression);
   const [useG, setUseGState] = useState(DEFAULT_SIMULATOR_STATE.useG);
@@ -291,52 +190,6 @@ export function useSimulator(isActive = true) {
   const f = fParsed.fn;
   const g = useG && gParsed.isValid ? gParsed.fn : zeroFn;
 
-  // Cálculo del Volumen Exacto (Simpson 1/3) e integrando lineal memoizado:
-  // SOLO se calcula cuando la pestaña Simulador está visible/activa, showRiemann está habilitado y no se arrastra k.
-  const exactVolumeData = useMemo(() => {
-    if (
-      !effectiveActive ||
-      !showRiemann ||
-      isAdjustingAxis ||
-      !fParsed.isValid ||
-      (useG && !gParsed.isValid) ||
-      !range.ok
-    ) {
-      return EMPTY_EXACT_VOLUME;
-    }
-    const { fullVolume, invalidFraction } = computeVolume({
-      f,
-      g,
-      a,
-      b,
-      axis: deferredAxis,
-      axisOffset: deferredAxisOffset,
-    });
-    const isLinearIntegrand = isIntegrandLinear({
-      f,
-      g,
-      a,
-      b,
-      axis: deferredAxis,
-      axisOffset: deferredAxisOffset,
-    });
-    return { fullVolume, invalidFraction, isLinearIntegrand };
-  }, [
-    effectiveActive,
-    showRiemann,
-    isAdjustingAxis,
-    fParsed.isValid,
-    gParsed.isValid,
-    useG,
-    range.ok,
-    f,
-    g,
-    a,
-    b,
-    deferredAxis,
-    deferredAxisOffset,
-  ]);
-
   // Objeto de configuración memoizado para el cálculo simbólico/numérico diferido.
   // Se congela durante el arrastre activo del slider k (`paused = isAdjustingAxis`) para evitar compilar KaTeX en tiempo real.
   const isAtDefaultFormula =
@@ -366,96 +219,30 @@ export function useSimulator(isActive = true) {
     isAtDefaultFormula && !isSameIntegralConfig(debounced, DEFAULT_INTEGRAL_CONFIG)
       ? DEFAULT_INTEGRAL_CONFIG
       : debounced;
-  const integralData = useMemo(
-    () => (effectiveActive ? computeIntegralData(effectiveIntegralConfig) : EMPTY_INTEGRAL_DATA),
-    [effectiveActive, effectiveIntegralConfig]
-  );
-
-  // Partición de la Suma de Riemann memoizada:
-  // SOLO se recalcula si está activa/visible y showRiemann está habilitado.
-  const riemannSlices = useMemo(() => {
-    if (
-      !effectiveActive ||
-      !showRiemann ||
-      !fParsed.isValid ||
-      (useG && !gParsed.isValid) ||
-      !range.ok
-    ) {
-      return EMPTY_RIEMANN_SLICES;
-    }
-    return computeRiemannSlices({
-      f,
-      g,
-      a,
-      b,
-      axis: deferredAxis,
-      axisOffset: deferredAxisOffset,
-      count: slicesCount,
-      mode: riemannMode,
-    });
-  }, [
-    effectiveActive,
-    showRiemann,
-    fParsed.isValid,
-    gParsed.isValid,
-    useG,
-    range.ok,
-    f,
-    g,
-    a,
-    b,
-    deferredAxis,
-    deferredAxisOffset,
-    slicesCount,
-    riemannMode,
-  ]);
-
-  // Comparación memoizada: Suma de Riemann (N elementos) vs. Volumen Exacto (Simpson / Simbólico)
+  const queue = useCalculusQueue();
+  const integralJob = useCalculation(queue, 'integral', effectiveActive ? effectiveIntegralConfig : null);
+  const integralData = integralJob.value ?? EMPTY_INTEGRAL_DATA;
+  const ready = integralJob.value && isSameIntegralConfig(effectiveIntegralConfig, debouncedConfig);
+  const plotOffset = deferredAxis === 'y' ? deferredAxisOffset : 0;
+  const plotConfig = useMemo(() => ({
+    expression, gExpression, useG: useG && gParsed.isValid, a, b,
+    axis: deferredAxis, axisOffset: plotOffset,
+  }), [expression, gExpression, useG, gParsed.isValid, a, b, deferredAxis, plotOffset]);
+  const plotJob = useCalculation(queue, 'plot', effectiveActive && needsPlot ? plotConfig : null);
+  const slicesConfig = useMemo(() => ({
+    ...plotConfig, axisOffset: deferredAxisOffset, count: slicesCount, mode: riemannMode,
+  }), [plotConfig, deferredAxisOffset, slicesCount, riemannMode]);
+  const slicesJob = useCalculation(queue, 'slices',
+    effectiveActive && showRiemann && range.ok && fParsed.isValid && (!useG || gParsed.isValid)
+      ? slicesConfig : null);
+  const riemannSlices = slicesJob.value ?? EMPTY_RIEMANN_SLICES;
   const riemannStats = useMemo(() => {
-    if (!effectiveActive || !showRiemann || !fParsed.isValid || (useG && !gParsed.isValid) || !range.ok) {
-      return EMPTY_RIEMANN_STATS;
-    }
-    const vApprox = riemannSlices.reduce((acc, s) => acc + s.volume, 0);
-    const simpsonExact = exactVolumeData.fullVolume;
-    const isDebouncedSynced =
-      isAtDefaultFormula ||
-      (debounced.expression === expression &&
-        debounced.useG === useG &&
-        debounced.gExpression === gExpression &&
-        debounced.aStr === aStr &&
-        debounced.bStr === bStr &&
-        debounced.axis === deferredAxis &&
-        debounced.axisOffset === deferredAxisOffset);
-    const vExact =
-      isDebouncedSynced && integralData.steps?.exactNumeric != null
-        ? integralData.steps.exactNumeric
-        : simpsonExact;
-    const relErrorPct = vExact > 1e-12 ? (Math.abs(vExact - vApprox) / vExact) * 100 : 0;
-    return {
-      vApprox,
-      vExact,
-      relErrorPct,
-      isLinearIntegrand: exactVolumeData.isLinearIntegrand,
-    };
-  }, [
-    effectiveActive,
-    showRiemann,
-    fParsed.isValid,
-    gParsed.isValid,
-    useG,
-    range.ok,
-    riemannSlices,
-    exactVolumeData,
-    isAtDefaultFormula,
-    debounced,
-    expression,
-    gExpression,
-    aStr,
-    bStr,
-    deferredAxis,
-    deferredAxisOffset,
-    integralData.steps,
-  ]);
+    if (!ready || !slicesJob.value) return null;
+    const vApprox = riemannSlices.reduce((sum, slice) => sum + slice.volume, 0);
+    const vExact = integralData.fullVolume;
+    return { vApprox, vExact, isLinearIntegrand: integralData.isLinearIntegrand,
+      relErrorPct: vExact > 1e-12 ? Math.abs(vExact - vApprox) * 100 / vExact : 0 };
+  }, [ready, slicesJob.value, riemannSlices, integralData]);
 
   const angleFraction = clamp(angleDeg / 360, 0, 1);
   const currentVolume = integralData.fullVolume * angleFraction;
@@ -584,6 +371,7 @@ export function useSimulator(isActive = true) {
     resetDefaults: resetSimulatorState,
     // derivados
     fParsed, gParsed, range, a, b, f, g,
+    integralReady: ready, plot: plotJob.value, calculationError: integralJob.error || plotJob.error || slicesJob.error,
     integralData, riemannSlices, riemannStats,
     angleFraction, currentVolume,
     element, moveElement, boundsStatus,

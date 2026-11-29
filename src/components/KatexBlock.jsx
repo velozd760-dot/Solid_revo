@@ -1,3 +1,4 @@
+import 'katex/dist/katex.min.css';
 import React, { memo, useMemo } from 'react';
 import katex from 'katex';
 import { sanitizeLatexVariable } from '../math/expressionTools';

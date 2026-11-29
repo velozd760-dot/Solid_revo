@@ -13,11 +13,10 @@ import * as THREE from 'three';
 import {
   computeSolidBounds,
   createElementGeometry,
-  createSlicesGeometry,
   createSolidGeometry,
   createSweepCaps,
 } from '../math/geometryGenerator';
-import { computeRiemannSlices } from '../math/calculusEngine';
+import InstancedSlices from './InstancedSlices';
 import { Rotate3D, Compass, Camera, AlertTriangle } from 'lucide-react';
 import { GLASS } from './GlassCard';
 import { detectSoftwareWebGL, useViewportMetrics } from '../hooks/useViewport';
@@ -92,27 +91,8 @@ const LOD_DRAFT = Object.freeze({
  * Libera estrictamente la geometría anterior en GPU cada vez que se recalcula
  * la malla o al desmontar.
  */
-function useDisposableMesh(geometry, materialRef) {
-  useEffect(() => {
-    return () => {
-      if (geometry) {
-        geometry.dispose();
-      }
-    };
-  }, [geometry]);
-
-  useEffect(() => {
-    const material = materialRef?.current;
-    return () => {
-      if (!material) return;
-      if (Array.isArray(material)) {
-        material.forEach((m) => m?.dispose?.());
-      } else {
-        material.dispose?.();
-      }
-    };
-  }, [materialRef]);
-
+function useDisposableGeometry(geometry) {
+  useLayoutEffect(() => () => geometry?.dispose(), [geometry]);
   return geometry;
 }
 
@@ -128,14 +108,14 @@ const RevolutionSolid = memo(function RevolutionSolid({
   wireframe,
   opacity,
   ghost,
+  lightweight,
   xSegments = LOD_HIGH.solidXSegments,
   thetaSegments = LOD_HIGH.solidThetaSegments,
   capsXSegments = LOD_HIGH.capsXSegments,
 }) {
   const solidMaterialRef = useRef(null);
-  const capsMaterialRef = useRef(null);
 
-  const solid = useDisposableMesh(
+  const solid = useDisposableGeometry(
     useMemo(
       () =>
         createSolidGeometry({
@@ -150,11 +130,10 @@ const RevolutionSolid = memo(function RevolutionSolid({
           thetaSegments,
         }),
       [f, g, a, b, axis, axisOffset, angleRad, xSegments, thetaSegments]
-    ),
-    solidMaterialRef
+    )
   );
 
-  const caps = useDisposableMesh(
+  const caps = useDisposableGeometry(
     useMemo(
       () =>
         createSweepCaps({
@@ -168,10 +147,10 @@ const RevolutionSolid = memo(function RevolutionSolid({
           xSegments: capsXSegments,
         }),
       [f, g, a, b, axis, axisOffset, angleRad, capsXSegments]
-    ),
-    capsMaterialRef
+    )
   );
 
+  const Material = lightweight ? 'meshLambertMaterial' : 'meshPhysicalMaterial';
   const alpha = ghost ? Math.min(opacity, 0.16) : opacity;
   const transparent = alpha < 0.99;
 
@@ -186,12 +165,10 @@ const RevolutionSolid = memo(function RevolutionSolid({
     <group>
       {solid && (
         <mesh geometry={solid} renderOrder={2}>
-          <meshPhysicalMaterial
+          <Material
             ref={solidMaterialRef}
             color={COLORS.solid}
-            roughness={0.3}
-            metalness={0.1}
-            clearcoat={0.3}
+            {...(lightweight ? { forceSinglePass: true } : { roughness: 0.3, metalness: 0.1, clearcoat: 0.3 })}
             opacity={alpha}
             transparent={transparent}
             depthWrite={!transparent}
@@ -203,7 +180,7 @@ const RevolutionSolid = memo(function RevolutionSolid({
       {caps && (
         <mesh geometry={caps} renderOrder={2}>
           <meshStandardMaterial
-            ref={capsMaterialRef}
+            forceSinglePass
             color={COLORS.cap}
             roughness={0.45}
             opacity={Math.min(1, alpha + 0.1)}
@@ -216,65 +193,6 @@ const RevolutionSolid = memo(function RevolutionSolid({
       )}
     </group>
   );
-});
-
-/** Suma de Riemann: N arandelas / capas fusionadas en una sola malla. */
-const RiemannSlices = memo(function RiemannSlices({
-  f,
-  g,
-  a,
-  b,
-  axis,
-  axisOffset,
-  count,
-  riemannMode = 'left',
-  precomputedSlices,
-  angleRad,
-  selectedIndex,
-  wireframe,
-  thetaSegments = LOD_HIGH.slicesThetaSegments,
-}) {
-  const sliceMaterialRef = useRef(null);
-
-  const slices = useMemo(
-    () =>
-      precomputedSlices ??
-      computeRiemannSlices({ f, g, a, b, axis, axisOffset, count, mode: riemannMode }),
-    [precomputedSlices, f, g, a, b, axis, axisOffset, count, riemannMode]
-  );
-
-  const geometry = useDisposableMesh(
-    useMemo(
-      () =>
-        createSlicesGeometry({
-          slices,
-          f,
-          g,
-          axis,
-          axisOffset,
-          angle: angleRad,
-          excludeIndex: selectedIndex,
-          thetaSegments,
-        }),
-      [slices, f, g, axis, axisOffset, angleRad, selectedIndex, thetaSegments]
-    ),
-    sliceMaterialRef
-  );
-
-  return geometry ? (
-    <mesh geometry={geometry} renderOrder={1}>
-      <meshStandardMaterial
-        ref={sliceMaterialRef}
-        color={COLORS.slice}
-        roughness={0.35}
-        opacity={0.55}
-        transparent
-        depthWrite={false}
-        wireframe={wireframe}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
-  ) : null;
 });
 
 /** Elemento diferencial sincronizado con el rectángulo del plano 2D. */
@@ -290,9 +208,8 @@ const DifferentialElement = memo(function DifferentialElement({
   radialExpand = 0.004,
   thetaSegments = LOD_HIGH.elementThetaSegments,
 }) {
-  const elementMaterialRef = useRef(null);
 
-  const geometry = useDisposableMesh(
+  const geometry = useDisposableGeometry(
     useMemo(
       () =>
         createElementGeometry({
@@ -308,14 +225,13 @@ const DifferentialElement = memo(function DifferentialElement({
           radialExpand,
         }),
       [f, g, xc, xSample, dx, axis, axisOffset, angleRad, thetaSegments, radialExpand]
-    ),
-    elementMaterialRef
+    )
   );
 
   return geometry ? (
     <mesh geometry={geometry} renderOrder={3}>
       <meshStandardMaterial
-        ref={elementMaterialRef}
+        forceSinglePass
         color={COLORS.element}
         emissive="#f59e0b"
         emissiveIntensity={0.5}
@@ -359,10 +275,8 @@ const CanvasViewportSync = memo(function CanvasViewportSync({
   isMobile,
   isPortrait,
   canRender,
-  targetDpr,
 }) {
   const getThree = useThree((state) => state.get);
-  const setSize = useThree((state) => state.setSize);
   const invalidate = useThree((state) => state.invalidate);
 
   useEffect(() => {
@@ -374,54 +288,6 @@ const CanvasViewportSync = memo(function CanvasViewportSync({
       if (canRender) invalidate();
     }
   }, [getThree, isMobile, isPortrait, canRender, invalidate]);
-
-  useEffect(() => {
-    const { gl } = getThree();
-    if (!gl) return;
-    gl.setPixelRatio(targetDpr);
-    if (canRender) invalidate();
-  }, [getThree, targetDpr, canRender, invalidate]);
-
-  useEffect(() => {
-    const { gl, camera } = getThree();
-    const canvas = gl?.domElement;
-    const container = canvas?.parentElement;
-    if (!container || typeof window === 'undefined') return undefined;
-
-    let timerId = null;
-    const syncDimensions = () => {
-      const rect = container.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
-      if (width > 1 && height > 1) {
-        setSize(width, height);
-        if (camera) {
-          camera.aspect = width / height;
-          camera.updateProjectionMatrix();
-        }
-        if (canRender) invalidate();
-      }
-    };
-
-    const handleOrientation = () => {
-      syncDimensions();
-      if (timerId) clearTimeout(timerId);
-      // En iOS/Android la barra de navegación tarda ~120ms en estabilizar el viewport tras rotar
-      timerId = setTimeout(syncDimensions, 140);
-    };
-
-    const ro = new ResizeObserver(syncDimensions);
-    ro.observe(container);
-    window.addEventListener('orientationchange', handleOrientation, { passive: true });
-    window.visualViewport?.addEventListener('resize', syncDimensions, { passive: true });
-
-    return () => {
-      if (timerId) clearTimeout(timerId);
-      ro.disconnect();
-      window.removeEventListener('orientationchange', handleOrientation);
-      window.visualViewport?.removeEventListener('resize', syncDimensions);
-    };
-  }, [getThree, setSize, canRender, invalidate]);
 
   return null;
 });
@@ -556,7 +422,7 @@ const CameraRig = memo(function CameraRig({
     const targetDist = startTarget.distanceTo(endTarget);
     const zoomDiff = Math.abs(startZoom - endZoom);
 
-    if (!canRenderRef.current || (posDist < 1e-3 && targetDist < 1e-3 && zoomDiff < 1e-3)) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !canRenderRef.current || (posDist < 1e-3 && targetDist < 1e-3 && zoomDiff < 1e-3)) {
       applySnap();
       return;
     }
@@ -875,8 +741,10 @@ const Scene = memo(function Scene({
     <>
       <ambientLight intensity={1.1} />
       <directionalLight position={[10, 15, 10]} intensity={1.3} />
-      <directionalLight position={[-10, -10, -5]} intensity={0.45} color="#93c5fd" />
-      <pointLight position={[0, 8, 0]} intensity={0.5} />
+      {lodTier === 'high' && <>
+        <directionalLight position={[-10, -10, -5]} intensity={0.45} color="#93c5fd" />
+        <pointLight position={[0, 8, 0]} intensity={0.5} />
+      </>}
 
       <Grid
         position={[0, floorY, 0]}
@@ -903,22 +771,17 @@ const Scene = memo(function Scene({
           wireframe={wireframe}
           opacity={opacity}
           ghost={showRiemann}
+          lightweight={lodTier !== 'high'}
           xSegments={lod.solidXSegments}
           thetaSegments={lod.solidThetaSegments}
           capsXSegments={lod.capsXSegments}
         />
 
         {showRiemann && (
-          <RiemannSlices
-            f={f}
-            g={g}
-            a={a}
-            b={b}
+          <InstancedSlices
+            slices={riemannSlices}
             axis={axis}
             axisOffset={axisOffset}
-            count={slicesCount}
-            riemannMode={resolvedMode}
-            precomputedSlices={riemannSlices}
             angleRad={angleRad}
             selectedIndex={safeElement.index}
             wireframe={wireframe}
@@ -999,7 +862,7 @@ const Canvas3D = memo(function Canvas3D({
   }, []);
 
   const { isMobile, isPortrait, dpr: deviceDpr } = useViewportMetrics();
-  const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
+  const [isSoftwareGl, setIsSoftwareGl] = useState(false);
 
   // Pixel ratio dinámico:
   // - Software WebGL o durante arrastre táctil activo en móvil -> 1 para sostener 60 FPS
@@ -1013,28 +876,29 @@ const Canvas3D = memo(function Canvas3D({
     return Math.max(1, Math.min(deviceDpr, 2));
   }, [isSoftwareGl, isMobile, isTouchingCanvas, isSequenceActive, deviceDpr]);
 
-  const dprRange = useMemo(() => [1, maxDpr], [maxDpr]);
+
 
   const glConfig = useMemo(
     () => ({
-      powerPreference: isMobile ? 'default' : 'high-performance',
-      antialias: !isSoftwareGl,
+      powerPreference: isMobile ? 'low-power' : 'high-performance',
+      antialias: !isMobile,
       alpha: true,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     }),
-    [isMobile, isSoftwareGl]
+    [isMobile]
   );
 
-  const canRender = Boolean(isVisible && isDocVisible);
+  const canRender = Boolean(isVisible && isDocVisible && !contextLost);
   const canRenderRef = useRef(canRender);
   const effectiveAngleDeg = localAngleDeg ?? angleDeg;
 
   // Selección inteligente de LOD: draft durante arrastres/animaciones, mobile en smartphones, high en desktop
   const lodTier = useMemo(() => {
     if (isDraftLod || isSequenceActive) return 'draft';
+    if (isSoftwareGl) return 'draft';
     if (isMobile) return 'mobile';
     return 'high';
-  }, [isDraftLod, isSequenceActive, isMobile]);
+  }, [isDraftLod, isSequenceActive, isMobile, isSoftwareGl]);
 
   useEffect(() => {
     canRenderRef.current = canRender;
@@ -1073,30 +937,9 @@ const Canvas3D = memo(function Canvas3D({
   const safeElement = element ?? DEFAULT_ELEMENT_3D;
   const elementLabel = axis === 'x' ? 'Arandela dx' : 'Capa cilíndrica dx';
 
-  // Limpieza global de escena y listeners de contexto WebGL al desmontar
-  useEffect(() => {
-    return () => {
-      const ctx = r3fRef.current;
-      if (!ctx) return;
-      ctx.scene?.traverse((obj) => {
-        if (obj.geometry) {
-          obj.geometry.dispose();
-        }
-        if (obj.material) {
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m?.dispose?.());
-          } else {
-            obj.material.dispose?.();
-          }
-        }
-      });
-      ctx.gl?.renderLists?.dispose?.();
-    };
-  }, []);
-
   const handleExportPng = useCallback(() => {
     const ctx = r3fRef.current;
-    if (!ctx) return;
+    if (!ctx || ctx.gl.getContext().isContextLost()) return;
     const { gl, scene, camera } = ctx;
     gl.render(scene, camera);
 
@@ -1161,6 +1004,7 @@ const Canvas3D = memo(function Canvas3D({
 
   const handleCreated = useCallback((state) => {
     r3fRef.current = state;
+    setIsSoftwareGl(detectSoftwareWebGL(state.gl.getContext()));
     state.gl.setClearColor(0x000000, 0);
 
     const dom = state.gl.domElement;
@@ -1174,9 +1018,13 @@ const Canvas3D = memo(function Canvas3D({
         setContextLost(false);
         state.invalidate();
       };
+      const blockGesture = event => event.preventDefault();
+      const gestures = ['gesturestart', 'gesturechange', 'gestureend'];
+      for (const name of gestures) dom.addEventListener(name, blockGesture, { passive: false });
       dom.addEventListener('webglcontextlost', onLost, false);
       dom.addEventListener('webglcontextrestored', onRestored, false);
       contextCleanupRef.current = () => {
+        for (const name of gestures) dom.removeEventListener(name, blockGesture);
         dom.removeEventListener('webglcontextlost', onLost, false);
         dom.removeEventListener('webglcontextrestored', onRestored, false);
       };
@@ -1261,7 +1109,7 @@ const Canvas3D = memo(function Canvas3D({
 
       <Canvas
         frameloop={canRender ? (isSequenceActive ? 'always' : 'demand') : 'never'}
-        dpr={dprRange}
+        dpr={maxDpr}
         camera={DEFAULT_CAMERA_CONFIG}
         gl={glConfig}
         resize={CANVAS_RESIZE_CONFIG}
@@ -1272,7 +1120,6 @@ const Canvas3D = memo(function Canvas3D({
           isMobile={isMobile}
           isPortrait={isPortrait}
           canRender={canRender}
-          targetDpr={maxDpr}
         />
         <OrbitControls
           ref={controlsRef}

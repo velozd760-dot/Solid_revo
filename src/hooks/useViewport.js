@@ -5,18 +5,14 @@ export const MOBILE_BREAKPOINT_QUERY =
 
 /**
  * Detecta renderizadores WebGL por software (SwiftShader, llvmpipe, WARP)
- * para limitar el costo de pixelRatio/antialiasing sin alterar la escena.
+ * para limitar el costo de pixelRatio y geometría sin alterar la escena.
  */
-export function detectSoftwareWebGL() {
-  if (typeof document === 'undefined') return false;
+export function detectSoftwareWebGL(gl) {
   try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
     if (!gl) return true;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
     return false;
@@ -55,7 +51,7 @@ export function useIsMobileViewport(query = MOBILE_BREAKPOINT_QUERY) {
 
 /**
  * Sincroniza DPR, orientación (portrait/landscape) y dimensiones del viewport móvil,
- * escuchando `resize`, `orientationchange` y `visualViewport`.
+ * escuchando `resize`, `orientationchange`.
  */
 export function useViewportMetrics() {
   const isMobile = useIsMobileViewport(MOBILE_BREAKPOINT_QUERY);
@@ -79,8 +75,8 @@ export function useViewportMetrics() {
 
     let orientationTimer = null;
     const sync = () => {
-      const width = window.visualViewport?.width || window.innerWidth || 1280;
-      const height = window.visualViewport?.height || window.innerHeight || 800;
+      const width = window.innerWidth || 1280;
+      const height = window.innerHeight || 800;
       const dpr = window.devicePixelRatio || 1;
       const isPortrait = height >= width;
 
@@ -103,13 +99,11 @@ export function useViewportMetrics() {
 
     window.addEventListener('resize', sync, { passive: true });
     window.addEventListener('orientationchange', handleOrientationChange, { passive: true });
-    window.visualViewport?.addEventListener('resize', sync, { passive: true });
 
     return () => {
       if (orientationTimer) clearTimeout(orientationTimer);
       window.removeEventListener('resize', sync);
       window.removeEventListener('orientationchange', handleOrientationChange);
-      window.visualViewport?.removeEventListener('resize', sync);
     };
   }, []);
 

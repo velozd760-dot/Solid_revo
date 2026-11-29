@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { computeRiemannSlices, evalAt, sampleFunction, sectionAt } from '../math/calculusEngine';
+import { computeRiemannSlices, evalAt, sectionAt } from '../math/calculusEngine';
 import { MoveHorizontal } from 'lucide-react';
 import { GLASS } from './GlassCard';
 
@@ -33,6 +33,7 @@ const decimalsFor = (step) => {
 const DEFAULT_ELEMENT = { xc: 0, xSample: 0, dx: 0.1, index: 0 };
 
 const Canvas2D = memo(function Canvas2D({
+  plot,
   f,
   g,
   hasG = false,
@@ -82,58 +83,7 @@ const Canvas2D = memo(function Canvas2D({
     [showRiemann, precomputedSlices, f, g, safeA, safeB, axis, safeOffset, slicesCount, resolvedMode]
   );
 
-  // 1. Muestreo estático de la región en [a, b] (solo cambia si cambian f, g o los límites)
-  const regionSamples = useMemo(() => {
-    const fSamples = sampleFunction(f, safeA, safeB, 241);
-    const gSamples = hasG
-      ? sampleFunction(g, safeA, safeB, 241)
-      : fSamples.map((p) => ({ x: p.x, y: 0, isValid: true }));
-
-    let baseMinY = 0;
-    let baseMaxY = 0;
-    const includeY = (val) => {
-      if (Number.isFinite(val) && Math.abs(val) < 1e6) {
-        if (val < baseMinY) baseMinY = val;
-        if (val > baseMaxY) baseMaxY = val;
-      }
-    };
-
-    for (const p of fSamples) {
-      if (p.isValid) includeY(p.y);
-    }
-    for (const p of gSamples) {
-      if (p.isValid) includeY(p.y);
-    }
-    for (const xEnd of [safeA, safeB]) {
-      includeY(evalAt(f, xEnd));
-      if (hasG) {
-        includeY(evalAt(g, xEnd));
-      }
-    }
-
-    return { fSamples, gSamples, baseMinY, baseMaxY };
-  }, [f, g, hasG, safeA, safeB]);
-
-  // 2. Rango horizontal [minX, maxX]: en eje horizontal (y = k) no depende del desplazamiento k
-  const xAxisRefOffset = axis === 'y' ? safeOffset : 0;
-  const xBounds = useMemo(() => {
-    const xCandidates = [safeA, safeB, 0, ...(axis === 'y' ? [xAxisRefOffset] : [])];
-    const minVal = Math.min(...xCandidates);
-    const maxVal = Math.max(...xCandidates);
-    const dataSpanX = Math.max(1e-3, maxVal - minVal);
-    const padX = dataSpanX * 0.08 + 0.15;
-    const minX = minVal - padX;
-    const maxX = maxVal + padX;
-    const spanX = Math.max(0.5, maxX - minX);
-    return { minX, maxX, spanX };
-  }, [safeA, safeB, axis, xAxisRefOffset]);
-
-  // 3. Muestreo extendido en [minX, maxX]: solo se recalcula si cambia la ventana horizontal
-  const curveSamples = useMemo(() => {
-    const fCurveSamples = sampleFunction(f, xBounds.minX, xBounds.maxX, 260);
-    const gCurveSamples = hasG ? sampleFunction(g, xBounds.minX, xBounds.maxX, 260) : [];
-    return { fCurveSamples, gCurveSamples };
-  }, [f, g, hasG, xBounds.minX, xBounds.maxX]);
+  const { regionSamples, curveSamples, xBounds } = plot;
 
   // 4. Cotas verticales ligeras O(1) al desplazar k
   const yBounds = useMemo(() => {
@@ -296,8 +246,8 @@ const Canvas2D = memo(function Canvas2D({
     ctx.restore();
 
     // ---- Rectángulos (Riemann o elemento diferencial) ------------------------
-    const drawSliceRect = (xc, xSample, dx, selected) => {
-      const s = sectionAt({ f, g, x: xSample, axis, axisOffset: safeOffset });
+    const drawSliceRect = (xc, xSample, dx, selected, sample) => {
+      const s = sample ?? sectionAt({ f, g, x: xSample, axis, axisOffset: safeOffset });
       if (!s.valid) return null;
       const x0 = toSX(xc - dx / 2);
       const x1 = toSX(xc + dx / 2);
@@ -326,7 +276,7 @@ const Canvas2D = memo(function Canvas2D({
     if (showRiemann) {
       for (const sl of riemannSlices) {
         if (sl.index === safeElement.index) continue;
-        drawSliceRect(sl.xc, sl.xSample, sl.dx, false);
+        drawSliceRect(sl.xc, sl.xSample, sl.dx, false, sl);
       }
     }
 

@@ -126,7 +126,14 @@ export function createRevolvedPolyline({
 }
 
 /** Muestrea una curva y = fn(x); los puntos fuera de dominio heredan el valor previo. */
+const curveCache = new WeakMap();
 function sampleCurve(fn, a, b, segments) {
+  let cached = curveCache.get(fn);
+  if (!cached || cached.a !== a || cached.b !== b) {
+    cached = { a, b, grids: new Map() };
+    if (typeof fn === 'function') curveCache.set(fn, cached);
+  }
+  if (cached.grids.has(segments)) return cached.grids.get(segments);
   const pts = [];
   let prev = 0;
   for (let i = 0; i <= segments; i++) {
@@ -135,6 +142,7 @@ function sampleCurve(fn, a, b, segments) {
     prev = Number.isNaN(y) ? prev : y;
     pts.push({ x, y: prev });
   }
+  cached.grids.set(segments, pts);
   return pts;
 }
 
@@ -289,57 +297,36 @@ export function createElementGeometry({
   );
 }
 
-/**
- * Todos los elementos de la suma de Riemann fusionados en una sola malla,
- * excluyendo el elemento seleccionado (se dibuja aparte, resaltado).
- */
-export function createSlicesGeometry({
-  slices,
-  f,
-  g,
-  axis,
-  axisOffset,
-  angle = TWO_PI,
-  excludeIndex = -1,
-  thetaSegments = 32,
-}) {
-  const geoms = slices
-    .filter((s) => s.index !== excludeIndex)
-    .map((s) =>
-      createElementGeometry({
-        f,
-        g,
-        xc: s.xc,
-        xSample: s.xSample ?? s.xc,
-        dx: s.dx,
-        axis,
-        axisOffset,
-        angle,
-        thetaSegments,
-      })
-    );
-  return mergeOrNull(geoms);
+// Los extremos muestreados dependen de la curva y el intervalo, no del eje.
+const extremaCache = new WeakMap();
+function curveExtrema(fn, a, b, samples) {
+  const cached = extremaCache.get(fn);
+  if (cached && cached.a === a && cached.b === b && cached.samples === samples) return cached;
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i <= samples; i++) {
+    const y = evalAt(fn, a + (b - a) * i / samples);
+    if (Number.isFinite(y)) {
+      min = Math.min(min, y);
+      max = Math.max(max, y);
+    }
+  }
+  const result = { a, b, samples, min, max };
+  if (typeof fn === 'function') extremaCache.set(fn, result);
+  return result;
 }
 
 /**
  * Caja envolvente aproximada del sólido completo (para centrar y escalar la cámara).
  */
 export function computeSolidBounds({ f, g, a, b, axis, axisOffset, samples = 120 }) {
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let maxR = 0;
-
-  for (let i = 0; i <= samples; i++) {
-    const x = a + ((b - a) * i) / samples;
-    const fv = evalAt(f, x);
-    const gv = evalAt(g, x);
-    for (const y of [fv, gv]) {
-      if (Number.isNaN(y)) continue;
-      minY = Math.min(minY, y);
-      maxY = Math.max(maxY, y);
-      maxR = Math.max(maxR, Math.abs(axis === 'x' ? y - axisOffset : x - axisOffset));
-    }
-  }
+  const fRange = curveExtrema(f, a, b, samples);
+  const gRange = curveExtrema(g, a, b, samples);
+  let minY = Math.min(fRange.min, gRange.min);
+  let maxY = Math.max(fRange.max, gRange.max);
+  let maxR = axis === 'x' && Number.isFinite(minY)
+    ? Math.max(Math.abs(minY - axisOffset), Math.abs(maxY - axisOffset))
+    : 0;
 
   if (!Number.isFinite(minY)) {
     minY = -1;
