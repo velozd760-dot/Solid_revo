@@ -31,50 +31,20 @@ export function rotatePoint(x, y, axis, offset, theta) {
 
 const radiusOf = (p, axis, offset) => (axis === 'x' ? p.y - offset : p.x - offset);
 
-/**
- * Superficie de revolución de una polilínea.
- * Preasigna TypedArrays (`Float32Array` y `Uint16Array`/`Uint32Array`) y tablas
- * trigonométricas de θ para eliminar miles de asignaciones por cuadro.
- * @param {{x:number,y:number}[]} points
- * @returns {THREE.BufferGeometry|null}
- */
-export function createRevolvedPolyline({
-  points,
-  axis,
-  axisOffset,
-  angle = TWO_PI,
-  thetaSegments = 64,
-}) {
-  if (!points || points.length < 2) return null;
-
-  const isHorizontal = axis === 'x';
-  // Descarta curvas degeneradas (colapsadas sobre el eje o de longitud nula)
-  let maxR = 0;
-  for (let i = 0; i < points.length; i++) {
-    const r = Math.abs(radiusOf(points[i], axis, axisOffset));
-    if (r > maxR) maxR = r;
-  }
-  const first = points[0];
-  const last = points[points.length - 1];
-  const spanSq = (first.x - last.x) ** 2 + (first.y - last.y) ** 2;
-  const isLine = points.length === 2;
-  if (maxR < 1e-9 || (isLine && spanSq < 1e-18)) return null;
-
+function fillSweepTables(angle, cosTable, sinTable) {
   const sweep = Math.max(0.001, Math.min(TWO_PI, angle));
-  const ptCount = points.length;
-  const stride = thetaSegments + 1;
-  const vertexCount = ptCount * stride;
-
-  const cosTable = new Float64Array(stride);
-  const sinTable = new Float64Array(stride);
+  const thetaSegments = cosTable.length - 1;
   for (let j = 0; j <= thetaSegments; j++) {
     const theta = (j / thetaSegments) * sweep;
     cosTable[j] = Math.cos(theta);
     sinTable[j] = Math.sin(theta);
   }
+}
 
-  const positions = new Float32Array(vertexCount * 3);
-  let posPtr = 0;
+function writeRevolvedPositions(points, axis, axisOffset, cosTable, sinTable, positions, posPtr = 0) {
+  const isHorizontal = axis === 'x';
+  const ptCount = points.length;
+  const thetaSegments = cosTable.length - 1;
   if (isHorizontal) {
     for (let i = 0; i < ptCount; i++) {
       const px = points[i].x;
@@ -96,6 +66,45 @@ export function createRevolvedPolyline({
       }
     }
   }
+  return posPtr;
+}
+
+/**
+ * Superficie de revolución de una polilínea.
+ * Preasigna TypedArrays (`Float32Array` y `Uint16Array`/`Uint32Array`) y tablas
+ * trigonométricas de θ para eliminar miles de asignaciones por cuadro.
+ * @param {{x:number,y:number}[]} points
+ * @returns {THREE.BufferGeometry|null}
+ */
+export function createRevolvedPolyline({
+  points,
+  axis,
+  axisOffset,
+  angle = TWO_PI,
+  thetaSegments = 64,
+}) {
+  if (!points || points.length < 2) return null;
+
+  // Descarta curvas degeneradas (colapsadas sobre el eje o de longitud nula)
+  let maxR = 0;
+  for (let i = 0; i < points.length; i++) {
+    const r = Math.abs(radiusOf(points[i], axis, axisOffset));
+    if (r > maxR) maxR = r;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const spanSq = (first.x - last.x) ** 2 + (first.y - last.y) ** 2;
+  const isLine = points.length === 2;
+  if (maxR < 1e-9 || (isLine && spanSq < 1e-18)) return null;
+
+  const ptCount = points.length;
+  const stride = thetaSegments + 1;
+  const vertexCount = ptCount * stride;
+  const cosTable = new Float64Array(stride);
+  const sinTable = new Float64Array(stride);
+  const positions = new Float32Array(vertexCount * 3);
+  fillSweepTables(angle, cosTable, sinTable);
+  writeRevolvedPositions(points, axis, axisOffset, cosTable, sinTable, positions);
 
   const quadCount = (ptCount - 1) * thetaSegments;
   const indices =
@@ -162,98 +171,120 @@ const mergeOrNull = (geoms) => {
  * Sólido de revolución completo de la región entre g(x) y f(x) (g = 0 si no hay 2ª curva).
  * @returns {THREE.BufferGeometry|null}
  */
-export function createSolidGeometry({
-  f,
-  g,
-  a,
-  b,
-  axis,
-  axisOffset,
-  angle = TWO_PI,
-  xSegments = 64,
-  thetaSegments = 72,
-}) {
+export function createSolidGeometry({ angle = TWO_PI, ...profile }) {
+  return buildSolidSweep(profile, angle).geometry;
+}
+
+export function createSolidSweep(profile) {
+  const sweep = buildSolidSweep(profile, TWO_PI);
+  if (!sweep.geometry) return sweep;
+
+  const { geometry } = sweep;
+  geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
+  geometry.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+  return sweep;
+}
+
+function buildSolidSweep({ f, g, a, b, axis, axisOffset, xSegments = 64, thetaSegments = 72 }, initialAngle) {
   const fCurve = sampleCurve(f, a, b, xSegments);
   const gCurve = sampleCurve(g, a, b, xSegments);
-  const left = [
-    { x: a, y: gCurve[0].y },
-    { x: a, y: fCurve[0].y },
-  ];
-  const right = [
-    { x: b, y: gCurve[xSegments].y },
-    { x: b, y: fCurve[xSegments].y },
-  ];
+  const left = [{ x: a, y: gCurve[0].y }, { x: a, y: fCurve[0].y }];
+  const right = [{ x: b, y: gCurve[xSegments].y }, { x: b, y: fCurve[xSegments].y }];
+  const profiles = [];
+  const geometries = [];
 
-  const make = (points) =>
-    createRevolvedPolyline({ points, axis, axisOffset, angle, thetaSegments });
+  for (const points of [fCurve, gCurve, left, right]) {
+    const geometry = createRevolvedPolyline({ points, axis, axisOffset, angle: initialAngle, thetaSegments });
+    if (geometry) {
+      profiles.push(points);
+      geometries.push(geometry);
+    }
+  }
 
-  return mergeOrNull([make(fCurve), make(gCurve), make(left), make(right)]);
+  const geometry = mergeOrNull(geometries);
+  const cosTable = new Float64Array(thetaSegments + 1);
+  const sinTable = new Float64Array(thetaSegments + 1);
+  let lastAngle = initialAngle;
+
+  return {
+    geometry,
+    update(angle) {
+      if (!geometry || angle === lastAngle) return;
+      lastAngle = angle;
+      fillSweepTables(angle, cosTable, sinTable);
+      const position = geometry.attributes.position;
+      let offset = 0;
+      for (const points of profiles) {
+        offset = writeRevolvedPositions(points, axis, axisOffset, cosTable, sinTable, position.array, offset);
+      }
+      position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      geometry.boundingSphere = null;
+      geometry.boundingBox = null;
+    },
+  };
 }
 
 /**
  * Caras planas de la sección en θ = 0 y θ = ángulo (solo si el giro es parcial)
  * para que el sólido parcial se vea "cerrado".
  */
-export function createSweepCaps({ f, g, a, b, axis, axisOffset, angle, xSegments = 48 }) {
+export function createSweepCaps({ angle, ...profile }) {
   if (angle >= TWO_PI - 0.02) return null;
+  const caps = createSweepCapGeometry(profile);
+  caps.update(angle);
+  return caps.geometry;
+}
 
+export function createSweepCapGeometry({ f, g, a, b, axis, axisOffset, xSegments = 48 }) {
   const fCurve = sampleCurve(f, a, b, xSegments);
   const gCurve = sampleCurve(g, a, b, xSegments);
-  const isHorizontal = axis === 'x';
-  const vertexCount = (xSegments + 1) * 2;
+  const points = fCurve.flatMap((point, index) => [gCurve[index], point]);
+  const faceVertexCount = points.length;
+  const vertexCount = faceVertexCount * 2;
   const indices =
-    vertexCount > 65535 ? new Uint32Array(xSegments * 6) : new Uint16Array(xSegments * 6);
+    vertexCount > 65535 ? new Uint32Array(xSegments * 12) : new Uint16Array(xSegments * 12);
+
   let idxPtr = 0;
-  for (let i = 0; i < xSegments; i++) {
-    const p1 = i * 2;
-    indices[idxPtr++] = p1;
-    indices[idxPtr++] = p1 + 1;
-    indices[idxPtr++] = p1 + 2;
-    indices[idxPtr++] = p1 + 1;
-    indices[idxPtr++] = p1 + 3;
-    indices[idxPtr++] = p1 + 2;
+  for (let face = 0; face < 2; face++) {
+    for (let i = 0; i < xSegments; i++) {
+      const p1 = face * faceVertexCount + i * 2;
+      indices[idxPtr++] = p1;
+      indices[idxPtr++] = p1 + 1;
+      indices[idxPtr++] = p1 + 2;
+      indices[idxPtr++] = p1 + 1;
+      indices[idxPtr++] = p1 + 3;
+      indices[idxPtr++] = p1 + 2;
+    }
   }
 
-  const faceAt = (theta) => {
-    const c = Math.cos(theta);
-    const s = Math.sin(theta);
-    const positions = new Float32Array(vertexCount * 3);
-    let posPtr = 0;
+  const positions = new Float32Array(vertexCount * 3);
+  const position = new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage);
+  const normal = new THREE.BufferAttribute(new Float32Array(positions.length), 3).setUsage(THREE.DynamicDrawUsage);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', position);
+  geometry.setAttribute('normal', normal);
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  writeRevolvedPositions(points, axis, axisOffset, [1], [0], positions);
 
-    if (isHorizontal) {
-      for (let i = 0; i <= xSegments; i++) {
-        const rg = gCurve[i].y - axisOffset;
-        positions[posPtr++] = gCurve[i].x;
-        positions[posPtr++] = axisOffset + rg * c;
-        positions[posPtr++] = rg * s;
-
-        const rf = fCurve[i].y - axisOffset;
-        positions[posPtr++] = fCurve[i].x;
-        positions[posPtr++] = axisOffset + rf * c;
-        positions[posPtr++] = rf * s;
-      }
-    } else {
-      for (let i = 0; i <= xSegments; i++) {
-        const rg = gCurve[i].x - axisOffset;
-        positions[posPtr++] = axisOffset + rg * c;
-        positions[posPtr++] = gCurve[i].y;
-        positions[posPtr++] = rg * s;
-
-        const rf = fCurve[i].x - axisOffset;
-        positions[posPtr++] = axisOffset + rf * c;
-        positions[posPtr++] = fCurve[i].y;
-        positions[posPtr++] = rf * s;
-      }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setIndex(new THREE.BufferAttribute(indices.slice(), 1));
-    geo.computeVertexNormals();
-    return geo;
+  const cos = [1];
+  const sin = [0];
+  let lastAngle;
+  return {
+    geometry,
+    update(angle) {
+      if (angle === lastAngle || angle >= TWO_PI - 0.02) return;
+      lastAngle = angle;
+      const endAngle = Math.max(0.001, angle);
+      cos[0] = Math.cos(endAngle);
+      sin[0] = Math.sin(endAngle);
+      writeRevolvedPositions(points, axis, axisOffset, cos, sin, positions, faceVertexCount * 3);
+      position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      geometry.boundingSphere = null;
+      geometry.boundingBox = null;
+    },
   };
-
-  return mergeOrNull([faceAt(0), faceAt(Math.max(0.001, angle))]);
 }
 
 /**

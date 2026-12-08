@@ -34,7 +34,7 @@ const SYMBOLS = [
 const FAR_ITEMS = SYMBOLS.filter((s) => s.layer === 'far');
 const MID_ITEMS = SYMBOLS.filter((s) => s.layer === 'mid');
 
-const MathBackground = memo(function MathBackground() {
+const MathBackground = memo(function MathBackground({ staticBackdrop = false }) {
   const normX = useMotionValue(0);
   const normY = useMotionValue(0);
 
@@ -47,6 +47,7 @@ const MathBackground = memo(function MathBackground() {
   const midY = useTransform(smoothY, [-0.5, 0.5], [28, -28]);
 
   useEffect(() => {
+    if (staticBackdrop) return undefined;
     const handleMouseMove = (e) => {
       const w = window.innerWidth || 1;
       const h = window.innerHeight || 1;
@@ -55,7 +56,7 @@ const MathBackground = memo(function MathBackground() {
     };
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, [normX, normY]);
+  }, [normX, normY, staticBackdrop]);
 
   const farItems = FAR_ITEMS;
   const midItems = MID_ITEMS;
@@ -90,7 +91,7 @@ const MathBackground = memo(function MathBackground() {
 
       {/* Cometas diagonales en tonos azul suave sobre el fondo claro */}
       <div className="absolute inset-0 overflow-hidden">
-        {LIGHT_COMETS.map((c) => (
+        {!staticBackdrop && LIGHT_COMETS.map((c) => (
           <span
             key={c.id}
             className="cosmic-comet-light"
@@ -106,7 +107,7 @@ const MathBackground = memo(function MathBackground() {
       </div>
 
       {/* Capa lejana de símbolos matemáticos en azul tenue */}
-      <motion.div style={{ x: farX, y: farY }} className="absolute inset-0">
+      <motion.div style={staticBackdrop ? undefined : { x: farX, y: farY }} className="absolute inset-0">
         {farItems.map((el) => (
           <div
             key={el.id}
@@ -117,7 +118,7 @@ const MathBackground = memo(function MathBackground() {
               '--float-dur': el.dur,
               '--float-delay': el.delay,
             }}
-            className={`math-float absolute font-serif font-bold tracking-tight text-blue-900/[0.045] ${el.size}`}
+            className={`${staticBackdrop ? '' : 'math-float'} absolute font-serif font-bold tracking-tight text-blue-900/[0.045] ${el.size}`}
           >
             {el.text}
           </div>
@@ -125,7 +126,7 @@ const MathBackground = memo(function MathBackground() {
       </motion.div>
 
       {/* Capa media de símbolos matemáticos en azul suave */}
-      <motion.div style={{ x: midX, y: midY }} className="absolute inset-0">
+      <motion.div style={staticBackdrop ? undefined : { x: midX, y: midY }} className="absolute inset-0">
         {midItems.map((el) => (
           <div
             key={el.id}
@@ -136,7 +137,7 @@ const MathBackground = memo(function MathBackground() {
               '--float-dur': el.dur,
               '--float-delay': el.delay,
             }}
-            className={`math-float absolute font-serif font-semibold tracking-tight text-blue-600/[0.06] ${el.size}`}
+            className={`${staticBackdrop ? '' : 'math-float'} absolute font-serif font-semibold tracking-tight text-blue-600/[0.06] ${el.size}`}
           >
             {el.text}
           </div>

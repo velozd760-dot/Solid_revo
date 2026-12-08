@@ -1,7 +1,6 @@
-import React, { memo, useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowRight,
   BookOpen,
   Box,
   Home,
@@ -10,7 +9,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import MathBackground from './components/MathBackground';
-import ConstellationBackground from './components/ConstellationBackground';
+import LandingView from './views/LandingView';
 const SimulatorView = React.lazy(() => import('./views/SimulatorView'));
 const TheoryView = React.lazy(() => import('./views/TheoryView'));
 const ChallengesView = React.lazy(() => import('./views/ChallengesView'));
@@ -47,361 +46,6 @@ const pageVariants = {
   animate: { opacity: 1, y: 0, transition: { duration: 0.26, ease: [0.16, 1, 0.3, 1] } },
   exit: { opacity: 0, y: -8, transition: { duration: 0.16, ease: 'easeIn' } },
 };
-
-/**
- * Isotipo / ilustración estática 2D isométrica del Sólido de Revolución
- * (sin recuadro independiente, integrada junto al título principal).
- */
-const SolidHeroEmblem = memo(function SolidHeroEmblem() {
-  return (
-    <div className="relative flex items-center justify-center shrink-0 w-[165px] sm:w-[195px] lg:w-[245px] xl:w-[265px] pointer-events-none select-none">
-      {/* Resplandor sutil detrás del isotipo sin tarjeta ni movimiento */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-2 rounded-full bg-sky-300/18 blur-2xl pointer-events-none"
-      />
-
-      <svg
-        viewBox="34 10 204 220"
-        className="relative w-full h-auto overflow-visible drop-shadow-[0_10px_22px_rgba(15,23,42,0.35)]"
-        fill="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="heroBlueBodyGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.44" />
-            <stop offset="50%" stopColor="#93c5fd" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.50" />
-          </linearGradient>
-          <linearGradient id="heroBlueCapGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.74" />
-            <stop offset="100%" stopColor="#93c5fd" stopOpacity="0.40" />
-          </linearGradient>
-          <linearGradient id="amberSliceGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fde047" stopOpacity="0.98" />
-            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0.92" />
-          </linearGradient>
-        </defs>
-
-        {/* Eje de revolución vertical */}
-        <line
-          x1="120"
-          y1="16"
-          x2="120"
-          y2="222"
-          stroke="#ffffff"
-          strokeWidth="2.1"
-          strokeDasharray="5 5"
-          strokeOpacity="0.85"
-        />
-
-        {/* Flecha curva superior de revolución alrededor del eje en ámbar */}
-        <path
-          d="M 95 30 A 28 10 0 1 1 145 30"
-          stroke="#fbbf24"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 141 24 L 148 31 L 138 34"
-          stroke="#fbbf24"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        {/* Base inferior del cilindro/arandela */}
-        <ellipse
-          cx="120"
-          cy="174"
-          rx="76"
-          ry="25"
-          fill="url(#heroBlueBodyGrad)"
-          stroke="#e0f2fe"
-          strokeWidth="2.1"
-          strokeOpacity="0.88"
-        />
-        <ellipse
-          cx="120"
-          cy="174"
-          rx="32"
-          ry="10.5"
-          fill="#1e40af"
-          stroke="#bfdbfe"
-          strokeWidth="1.7"
-          strokeDasharray="4 3"
-          strokeOpacity="0.82"
-        />
-
-        {/* Cuerpo lateral del sólido */}
-        <path
-          d="M 44 76 V 174 A 76 25 0 0 0 196 174 V 76 Z"
-          fill="url(#heroBlueBodyGrad)"
-          stroke="#e0f2fe"
-          strokeWidth="2.1"
-        />
-
-        {/* Paredes del hueco interior (arandela r(x)) */}
-        <line
-          x1="88"
-          y1="76"
-          x2="88"
-          y2="174"
-          stroke="#ffffff"
-          strokeWidth="1.6"
-          strokeDasharray="4 4"
-          strokeOpacity="0.75"
-        />
-        <line
-          x1="152"
-          y1="76"
-          x2="152"
-          y2="174"
-          stroke="#ffffff"
-          strokeWidth="1.6"
-          strokeDasharray="4 4"
-          strokeOpacity="0.75"
-        />
-
-        {/* Elemento diferencial central (dx) en ámbar (#fbbf24) */}
-        <g>
-          <path
-            d="M 44 116 V 134 A 76 25 0 0 0 196 134 V 116 A 76 25 0 0 1 44 116 Z"
-            fill="url(#amberSliceGrad)"
-            stroke="#fef08a"
-            strokeWidth="2.4"
-          />
-          <ellipse
-            cx="120"
-            cy="116"
-            rx="76"
-            ry="25"
-            fill="#fbbf24"
-            fillOpacity="0.4"
-            stroke="#fef08a"
-            strokeWidth="2.1"
-            strokeDasharray="4 3"
-          />
-          <ellipse
-            cx="120"
-            cy="116"
-            rx="32"
-            ry="10.5"
-            fill="#1e3a8a"
-            fillOpacity="0.68"
-            stroke="#fde047"
-            strokeWidth="1.7"
-          />
-        </g>
-
-        {/* Tapa superior de la arandela (R exterior y r interior) */}
-        <ellipse
-          cx="120"
-          cy="76"
-          rx="76"
-          ry="25"
-          fill="url(#heroBlueCapGrad)"
-          stroke="#ffffff"
-          strokeWidth="2.6"
-        />
-        <ellipse
-          cx="120"
-          cy="76"
-          rx="32"
-          ry="10.5"
-          fill="#1d4ed8"
-          stroke="#ffffff"
-          strokeWidth="2.3"
-        />
-
-        {/* Cota del radio interior r(x) hacia la izquierda */}
-        <line x1="88" y1="76" x2="120" y2="76" stroke="#bae6fd" strokeWidth="2.1" strokeDasharray="2.5 2.5" />
-        <circle cx="88" cy="76" r="3.2" fill="#bae6fd" />
-
-        {/* Flecha estática del radio de giro R(x) hacia la derecha */}
-        <line
-          x1="120"
-          y1="76"
-          x2="194"
-          y2="76"
-          stroke="#fde047"
-          strokeWidth="2.9"
-          strokeLinecap="round"
-        />
-        <path
-          d="M 187 71 L 196 76 L 187 81"
-          stroke="#fde047"
-          strokeWidth="2.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="120" cy="76" r="4.2" fill="#fbbf24" stroke="#ffffff" strokeWidth="1.6" />
-        <circle cx="196" cy="76" r="3.7" fill="#ffffff" stroke="#fbbf24" strokeWidth="2.1" />
-
-        {/* Etiquetas matemáticas estáticas (R(x), r(x), dx) */}
-        <g>
-          <rect
-            x="141"
-            y="45"
-            width="42"
-            height="20"
-            rx="5.5"
-            fill="#0f172a"
-            fillOpacity="0.52"
-            stroke="#fde047"
-            strokeWidth="1.3"
-          />
-          <text x="162" y="59" textAnchor="middle" fill="#fef08a" fontSize="12.5" fontWeight="800" fontFamily="monospace">
-            R(x)
-          </text>
-        </g>
-
-        <g>
-          <rect
-            x="73"
-            y="47"
-            width="38"
-            height="19"
-            rx="5.5"
-            fill="#0f172a"
-            fillOpacity="0.46"
-            stroke="#bae6fd"
-            strokeWidth="1.2"
-          />
-          <text x="92" y="60" textAnchor="middle" fill="#e0f2fe" fontSize="12" fontWeight="700" fontFamily="monospace">
-            r(x)
-          </text>
-        </g>
-
-        <g>
-          <rect
-            x="198"
-            y="113"
-            width="32"
-            height="22"
-            rx="6"
-            fill="#fbbf24"
-            stroke="#fef08a"
-            strokeWidth="1.5"
-          />
-          <text x="214" y="128" textAnchor="middle" fill="#0f172a" fontSize="13.5" fontWeight="900" fontFamily="monospace">
-            dx
-          </text>
-        </g>
-      </svg>
-    </div>
-  );
-});
-
-/**
- * 1. LANDING VIEW (Two-Column Hero - Zero-Scroll):
- * - Fondo azul cobalto/zafiro original + canvas interactivo de constelaciones (efecto enredadera al clic).
- * - Bloque izquierdo/central: Título en 2 niveles ("SIMULADOR DE" + "SÓLIDOS DE REVOLUCIÓN") + <SolidHeroEmblem />.
- * - Bloque derecho: Tarjeta vertical "RUTA DE APRENDIZAJE" con las 3 tarjetas de navegación originales.
- */
-const LandingView = memo(function LandingView({ onNavigate }) {
-  return (
-    <div className="min-h-[100dvh] lg:h-screen w-full overflow-y-auto lg:overflow-hidden relative bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 select-none">
-      {/* Fondo interactivo de constelaciones (Canvas 2D con brote de nodos al hacer clic) */}
-      <ConstellationBackground />
-
-      {/* Contenedor principal Two-Column Hero */}
-      <div className="min-h-[100dvh] lg:h-screen w-full relative flex flex-col lg:flex-row items-center justify-center lg:justify-between max-w-7xl mx-auto px-5 sm:px-8 lg:px-14 py-8 lg:py-0 z-10 gap-6 lg:gap-8">
-        {/* BLOQUE IZQUIERDO/CENTRAL: TÍTULO ARRIBA (UN POCO AL CENTRO) + SÓLIDO AMPLIADO DEBAJO */}
-        <div className="lg:flex-1 flex flex-col items-center justify-center lg:pr-10 lg:-mt-6">
-          <div className="flex flex-col items-center gap-5 sm:gap-6">
-            <h1 className="font-display text-center lg:text-left">
-              <span className="block text-amber-400 font-extrabold tracking-wider text-3xl md:text-4xl lg:text-[2.45rem] uppercase mb-2.5">
-                SIMULADOR DE
-              </span>
-              <span className="block text-white font-extrabold text-4xl sm:text-5xl md:text-6xl lg:text-[4.15rem] leading-[1.04] tracking-tight uppercase">
-                SÓLIDOS DE
-                <br />
-                REVOLUCIÓN
-              </span>
-            </h1>
-
-            {/* Isotipo estático ampliado del sólido de revolución debajo del título */}
-            <SolidHeroEmblem />
-          </div>
-        </div>
-
-        {/* BLOQUE DERECHO: TARJETA "RUTA DE APRENDIZAJE" ORIGINAL */}
-        <aside
-          aria-label="Ruta de Aprendizaje"
-          className="w-full max-w-[340px] bg-slate-900/35 backdrop-blur-xl border border-white/15 rounded-3xl p-5 shadow-2xl shrink-0"
-        >
-          {/* Cabecera interna de la tarjeta */}
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold tracking-widest text-blue-100/80 uppercase">
-              RUTA DE APRENDIZAJE
-            </span>
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-          </div>
-
-          {/* 3 tarjetas de navegación apiladas verticalmente */}
-          <div className="flex flex-col gap-3.5 mt-4">
-            {NAV_TABS.map(({ id, step, label, subtitle, icon: Icon, primary }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onNavigate(id)}
-                className={
-                  primary
-                    ? 'group w-full text-left bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-2xl p-4 transition-all cursor-pointer shadow-lg flex items-center justify-between gap-3'
-                    : 'group w-full text-left bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-2xl p-4 transition-all cursor-pointer flex items-center justify-between gap-3'
-                }
-              >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div
-                    className={
-                      primary
-                        ? 'p-2.5 rounded-xl bg-slate-950/10 text-slate-950 shrink-0 mt-0.5'
-                        : 'p-2.5 rounded-xl bg-white/5 border border-white/10 text-amber-400 shrink-0 mt-0.5'
-                    }
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <span
-                      className={
-                        primary
-                          ? 'block text-[10px] font-bold uppercase tracking-wider opacity-80'
-                          : 'block text-[10px] font-bold uppercase tracking-wider text-amber-400'
-                      }
-                    >
-                      {step}
-                    </span>
-                    <span className="block text-lg font-extrabold leading-snug">
-                      {label}
-                    </span>
-                    <span
-                      className={
-                        primary
-                          ? 'block text-xs opacity-85 leading-snug mt-0.5'
-                          : 'block text-xs text-blue-100/75 leading-snug mt-0.5'
-                      }
-                    >
-                      {subtitle}
-                    </span>
-                  </div>
-                </div>
-
-                <ArrowRight
-                  className={
-                    primary
-                      ? 'w-4 h-4 shrink-0 text-slate-950 transition-transform group-hover:translate-x-1'
-                      : 'w-4 h-4 shrink-0 text-amber-400 transition-transform group-hover:translate-x-1'
-                  }
-                />
-              </button>
-            ))}
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
-});
 
 export default function App() {
   // Navegación: 'landing' (Hero Zero-Scroll con Teoría destacado) | 'theory' | 'simulator' | 'challenges'
@@ -448,7 +92,7 @@ export default function App() {
   if (activeTab === 'landing') {
     return (
       <div translate="no" className="notranslate w-full min-h-[100dvh] lg:h-screen overflow-y-auto lg:overflow-hidden font-sans">
-        <LandingView onNavigate={handleNavigate} />
+        <LandingView onNavigate={handleNavigate} tabs={NAV_TABS} isFullscreen={isFullscreen} onFullscreen={toggleFullscreen} />
       </div>
     );
   }
@@ -463,7 +107,7 @@ export default function App() {
       className="notranslate w-full min-h-[100dvh] md:h-screen flex flex-col overflow-x-clip md:overflow-hidden text-slate-800 font-sans relative"
     >
       {/* Fondo claro interactivo en la zona de contenido */}
-      <MathBackground />
+      <MathBackground staticBackdrop={isSimulator} />
 
       {/* =====================================================================
           HEADER FIJO Y COMPACTO (60px móvil / 76px escritorio)
@@ -570,9 +214,9 @@ export default function App() {
           <motion.div
             key={activeTab === 'simulator' ? `simulator-${simulatorSession}` : activeTab}
             variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
+            initial={isSimulator ? false : 'initial'}
+            animate={isSimulator ? undefined : 'animate'}
+            exit={isSimulator ? undefined : 'exit'}
             className={
               isSimulator
                 ? 'h-full w-full overflow-hidden'

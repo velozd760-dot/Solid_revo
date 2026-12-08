@@ -387,7 +387,7 @@ const ControlsPanel = memo(function ControlsPanel({
               type="button"
               onClick={handleResetDefaults}
               title="Restablecer todos los controles y la cámara 3D a valores por defecto"
-              className="min-h-[44px] md:min-h-[32px] px-3 md:px-2 py-2 md:py-1 rounded-xl md:rounded-lg bg-white/90 hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-700 border border-slate-200 text-xs md:text-[11px] font-medium shadow-xs flex items-center gap-1.5 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer shrink-0"
+              className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] md:min-h-[32px] px-3 md:px-2 py-2 md:py-1 text-xs md:text-[11px] font-medium flex items-center gap-1.5 shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5 md:w-3 md:h-3 text-blue-600" />
               <span>Restablecer</span>
@@ -896,7 +896,7 @@ const ControlsPanel = memo(function ControlsPanel({
             <button
               type="button"
               onClick={handlePlayPause}
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 rounded-xl md:rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold transition-all duration-150 active:scale-[0.97] transform-gpu shadow-md shadow-amber-500/25 cursor-pointer flex items-center justify-center shrink-0"
+              className="sim-uiverse-btn sim-uiverse-btn--amber min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 font-bold flex items-center justify-center shrink-0"
               title={isPlaying ? 'Pausar giro' : 'Reproducir giro'}
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
@@ -904,7 +904,7 @@ const ControlsPanel = memo(function ControlsPanel({
             <button
               type="button"
               onClick={handleSetFullSolid}
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 rounded-xl md:rounded-lg bg-white hover:bg-blue-50 border border-slate-200 text-slate-700 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer flex items-center justify-center shrink-0"
+              className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 flex items-center justify-center shrink-0"
               title="Sólido completo 360°"
             >
               <Box className="w-4 h-4" />
@@ -912,7 +912,7 @@ const ControlsPanel = memo(function ControlsPanel({
             <button
               type="button"
               onClick={handleResetAngle}
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 rounded-xl md:rounded-lg bg-white hover:bg-blue-50 border border-slate-200 text-slate-700 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer flex items-center justify-center shrink-0"
+              className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 flex items-center justify-center shrink-0"
               title="Reiniciar a 0°"
             >
               <RotateCcw className="w-4 h-4" />
@@ -944,10 +944,10 @@ const ControlsPanel = memo(function ControlsPanel({
               type="button"
               onClick={handleStartRevolutionAnimation}
               disabled={isAnimatingPreset}
-              className={`min-h-[44px] md:min-h-[34px] shrink-0 flex items-center gap-1.5 px-4 md:px-3 py-2 md:py-1.5 text-xs font-medium rounded-xl md:rounded-lg transition-colors ${
+              className={`min-h-[44px] md:min-h-[34px] shrink-0 flex items-center gap-1.5 px-4 md:px-3 py-2 md:py-1.5 text-xs font-medium ${
                 isAnimatingPreset
-                  ? 'bg-amber-500 text-slate-950 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                  ? 'rounded-xl md:rounded-lg bg-amber-500 text-slate-950 cursor-not-allowed'
+                  : 'sim-uiverse-btn'
               }`}
             >
               {isAnimatingPreset ? (

@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useRef } from 'react';
 
 const NODE_COLORS = [
-  { rgb: '255, 255, 255', hex: '#ffffff' },   // Blanco brillante
+  { rgb: '251, 191, 83', hex: '#fbbf53' },   // Blanco brillante
   { rgb: '224, 242, 254', hex: '#e0f2fe' },   // Blanco hielo (#E0F2FE)
   { rgb: '103, 232, 249', hex: '#67e8f9' },   // Cian luminoso (#67E8F9)
   { rgb: '56, 189, 248', hex: '#38BDF8' },    // Cian cielo (#38BDF8)
@@ -16,7 +16,7 @@ const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
  */
 function createBaseParticles(width, height) {
   const area = width * height;
-  const count = clamp(Math.round(area / 12000), 54, 118);
+  const count = clamp(Math.round(area / 22000), 26, 58);
   const cols = Math.max(4, Math.round(Math.sqrt((count * width) / Math.max(1, height))));
   const rows = Math.max(3, Math.ceil(count / cols));
   const cellW = width / cols;
@@ -26,7 +26,7 @@ function createBaseParticles(width, height) {
   for (let r = 0; r < rows && particles.length < count; r++) {
     for (let c = 0; c < cols && particles.length < count; c++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 14 + Math.random() * 18; // px/segundo (flujo fluido y perceptible desde el montaje)
+      const speed = 3 + Math.random() * 6; // px/segundo (flujo fluido y perceptible desde el montaje)
       const idx = particles.length;
       const palette = NODE_COLORS[idx % NODE_COLORS.length];
       const isMajorStar = idx % 5 === 0;
@@ -213,7 +213,7 @@ function createVineBurst(originX, originY, now) {
  *   (tanto en carga inicial como al volver desde Teoría, Simulador o Desafíos).
  * - Interacción "Enredadera" al hacer clic con limpieza estricta de RAF y listeners al desmontar.
  */
-const ConstellationBackground = memo(function ConstellationBackground() {
+const ConstellationBackground = memo(function ConstellationBackground({ reduced = false }) {
   const canvasRef = useRef(null);
   const animationRef = useRef(0);
 
@@ -292,8 +292,8 @@ const ConstellationBackground = memo(function ConstellationBackground() {
             const ratio = 1 - dist / maxConnDist;
             const alpha = Math.pow(ratio, 1.15) * 0.46;
             ctx.strokeStyle =
-              ratio > 0.55
-                ? `rgba(224, 242, 254, ${alpha.toFixed(3)})`
+              a.colorRgb === NODE_COLORS[0].rgb
+                ? `rgba(251, 191, 83, ${alpha.toFixed(3)})`
                 : `rgba(125, 211, 252, ${alpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
@@ -450,7 +450,7 @@ const ConstellationBackground = memo(function ConstellationBackground() {
     };
 
     const spawnInitialPulse = (nowMs) => {
-      if (hasAutoSeeded || width <= 1 || height <= 1) return;
+      if (reduced || hasAutoSeeded || width <= 1 || height <= 1) return;
       hasAutoSeeded = true;
       const now = nowMs / 1000;
       bursts.push(createVineBurst(width * 0.5, height * 0.42, now));
@@ -463,7 +463,7 @@ const ConstellationBackground = memo(function ConstellationBackground() {
       const rawH = rect.height > 1 ? rect.height : window.innerHeight;
       const nextW = Math.max(1, Math.floor(rawW));
       const nextH = Math.max(1, Math.floor(rawH));
-      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
       const dimsUnchanged =
         nextW === width && nextH === height && nextDpr === dpr && particles.length > 0;
@@ -500,14 +500,15 @@ const ConstellationBackground = memo(function ConstellationBackground() {
     };
 
     const startAnimationLoop = () => {
-      if (disposed || animationRef.current || document.hidden) return;
+      if (disposed || reduced || animationRef.current || document.hidden) return;
       lastTime = performance.now() / 1000;
       const animate = () => {
         if (disposed) {
           animationRef.current = 0;
           return;
         }
-        renderScene(performance.now(), true);
+        const now = performance.now();
+        if (now - lastTime * 1000 >= 32) renderScene(now, true);
         if (!disposed && !document.hidden) {
           animationRef.current = requestAnimationFrame(animate);
         } else {
@@ -518,7 +519,7 @@ const ConstellationBackground = memo(function ConstellationBackground() {
     };
 
     const handleClick = (e) => {
-      if (disposed) return;
+      if (disposed || reduced) return;
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -567,7 +568,7 @@ const ConstellationBackground = memo(function ConstellationBackground() {
       window.removeEventListener('click', handleClick);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [reduced]);
 
   return (
     <canvas

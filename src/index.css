@@ -285,3 +285,85 @@ input[type="range"]::-moz-range-thumb:active {
     font-size: 16px;
   }
 }
+
+/* From Uiverse.io by SalladShooter - https://uiverse.io/SalladShooter/neat-bear-90
+   MIT License, Copyright (c) SalladShooter (SalladShooter)
+   Adaptado a la paleta azul cobalto/índigo y ámbar del simulador */
+.sim-uiverse-btn {
+  cursor: pointer;
+  color: #ffffff;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background-size: cover;
+  background-blend-mode: overlay;
+  border-radius: 0.65rem;
+  outline: 1.5px solid rgba(96, 165, 250, 0.55);
+  border: 0;
+  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.22);
+  transition: all 0.3s ease-in-out;
+  position: relative;
+}
+
+.sim-uiverse-btn:hover:not(:disabled) {
+  transform: scale(1.06);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.32);
+  background: radial-gradient(
+    circle at bottom,
+    rgba(147, 197, 253, 0.72) 10%,
+    #1d4ed8 72%
+  );
+  outline: 0;
+}
+
+.sim-uiverse-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.sim-uiverse-btn--amber {
+  color: #0f172a;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  outline: 1.5px solid rgba(251, 191, 36, 0.75);
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+}
+
+.sim-uiverse-btn--amber:hover:not(:disabled) {
+  transform: scale(1.06);
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.36);
+  background: radial-gradient(
+    circle at bottom,
+    rgba(254, 240, 138, 0.92) 12%,
+    #f59e0b 74%
+  );
+  outline: 0;
+}
+
+.sim-uiverse-btn--light {
+  color: #1e3a8a;
+  background: rgba(255, 255, 255, 0.95);
+  outline: 1.5px solid rgba(148, 163, 184, 0.45);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+
+.sim-uiverse-btn--light:hover:not(:disabled) {
+  transform: scale(1.06);
+  color: #1d4ed8;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+  background: radial-gradient(
+    circle at bottom,
+    rgba(96, 165, 250, 0.36) 10%,
+    #eff6ff 74%
+  );
+  outline: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-uiverse-btn,
+  .sim-uiverse-btn--amber,
+  .sim-uiverse-btn--light {
+    transition: none;
+  }
+  .sim-uiverse-btn:hover:not(:disabled),
+  .sim-uiverse-btn--amber:hover:not(:disabled),
+  .sim-uiverse-btn--light:hover:not(:disabled) {
+    transform: none;
+  }
+}

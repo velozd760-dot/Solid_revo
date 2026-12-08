@@ -13,8 +13,8 @@ import * as THREE from 'three';
 import {
   computeSolidBounds,
   createElementGeometry,
-  createSolidGeometry,
-  createSweepCaps,
+  createSolidSweep,
+  createSweepCapGeometry,
 } from '../math/geometryGenerator';
 import InstancedSlices from './InstancedSlices';
 import { Rotate3D, Compass, Camera, AlertTriangle } from 'lucide-react';
@@ -115,40 +115,23 @@ const RevolutionSolid = memo(function RevolutionSolid({
 }) {
   const solidMaterialRef = useRef(null);
 
-  const solid = useDisposableGeometry(
-    useMemo(
-      () =>
-        createSolidGeometry({
-          f,
-          g,
-          a,
-          b,
-          axis,
-          axisOffset,
-          angle: angleRad,
-          xSegments,
-          thetaSegments,
-        }),
-      [f, g, a, b, axis, axisOffset, angleRad, xSegments, thetaSegments]
-    )
+  const sweep = useMemo(
+    () => createSolidSweep({ f, g, a, b, axis, axisOffset, xSegments, thetaSegments }),
+    [f, g, a, b, axis, axisOffset, xSegments, thetaSegments]
   );
-
-  const caps = useDisposableGeometry(
-    useMemo(
-      () =>
-        createSweepCaps({
-          f,
-          g,
-          a,
-          b,
-          axis,
-          axisOffset,
-          angle: angleRad,
-          xSegments: capsXSegments,
-        }),
-      [f, g, a, b, axis, axisOffset, angleRad, capsXSegments]
-    )
+  const sweepCaps = useMemo(
+    () => createSweepCapGeometry({ f, g, a, b, axis, axisOffset, xSegments: capsXSegments }),
+    [f, g, a, b, axis, axisOffset, capsXSegments]
   );
+  const solid = useDisposableGeometry(sweep.geometry);
+  const caps = useDisposableGeometry(sweepCaps.geometry);
+  const showCaps = angleRad < Math.PI * 2 - 0.02;
+  const invalidate = useThree((state) => state.invalidate);
+  useLayoutEffect(() => {
+    sweep.update(angleRad);
+    sweepCaps.update(angleRad);
+    invalidate();
+  }, [sweep, sweepCaps, angleRad, invalidate]);
 
   const Material = lightweight ? 'meshLambertMaterial' : 'meshPhysicalMaterial';
   const alpha = ghost ? Math.min(opacity, 0.16) : opacity;
@@ -177,7 +160,7 @@ const RevolutionSolid = memo(function RevolutionSolid({
           />
         </mesh>
       )}
-      {caps && (
+      {showCaps && (
         <mesh geometry={caps} renderOrder={2}>
           <meshStandardMaterial
             forceSinglePass
@@ -1059,7 +1042,7 @@ const Canvas3D = memo(function Canvas3D({
           type="button"
           onClick={handleExportPng}
           aria-label="Exportar captura PNG"
-          className="min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-xl md:rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-bold shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer"
+          className="sim-uiverse-btn sim-uiverse-btn--amber min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs font-bold flex items-center justify-center gap-1.5"
           title="Exportar captura limpia del visor 3D en formato PNG"
         >
           <Camera className="w-4 h-4 md:w-3.5 md:h-3.5" />
@@ -1069,7 +1052,7 @@ const Canvas3D = memo(function Canvas3D({
           type="button"
           onClick={handleResetCamera}
           aria-label="Restablecer cámara"
-          className="min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-xl md:rounded-lg bg-white/95 hover:bg-blue-50 text-slate-700 border border-slate-200 text-xs shadow-sm flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer"
+          className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs flex items-center justify-center gap-1"
           title="Restablecer posición de cámara"
         >
           <Compass className="w-4 h-4 md:w-3.5 md:h-3.5 text-blue-600" />
