@@ -1,7 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { computeRiemannSlices, evalAt, sectionAt } from '../math/calculusEngine';
+import { computeRiemannSlices, sectionAt } from '../math/calculusEngine';
 import { MoveHorizontal } from 'lucide-react';
 import { GLASS } from './GlassCard';
+import { drawPlotBadges, findCurveCrossings } from './plotAnnotations';
 
 const COLORS = {
   grid: 'rgba(100, 116, 139, 0.14)',
@@ -12,7 +13,7 @@ const COLORS = {
   axisRev: '#e11d48',
   element: '#f59e0b', // amber-500 (elemento diferencial dx en amarillo/ámbar intenso)
   elementText: '#b45309', // amber-700 (legible sobre claro)
-  slice: '#3b82f6',
+  slice: '#1d4ed8',
 };
 
 /** Paso "bonito" (1, 2, 5 × 10ⁿ) para la cuadrícula. */
@@ -47,7 +48,7 @@ const Canvas2D = memo(function Canvas2D({
   riemannMode = 'left',
   riemannSlices: precomputedSlices,
   sampleMode,
-  slicesCount = 20,
+  slicesCount = 10,
   onElementMove,
 }) {
   const canvasRef = useRef(null);
@@ -58,7 +59,7 @@ const Canvas2D = memo(function Canvas2D({
 
   const resolvedMode = sampleMode ?? riemannMode ?? 'left';
   const safeElement = element ?? DEFAULT_ELEMENT;
-  const interactive = showElement || showRiemann;
+  const interactive = showElement;
 
   const safeA = Number.isFinite(a) ? a : 0;
   const safeB = Number.isFinite(b) && b !== safeA ? b : safeA + 1;
@@ -84,6 +85,10 @@ const Canvas2D = memo(function Canvas2D({
   );
 
   const { regionSamples, curveSamples, xBounds } = plot;
+  const crossings = useMemo(() => hasG
+    ? findCurveCrossings(regionSamples.fSamples, regionSamples.gSamples, f, g)
+    : [], [hasG, regionSamples, f, g]);
+
 
   // 4. Cotas verticales ligeras O(1) al desplazar k
   const yBounds = useMemo(() => {
@@ -134,7 +139,7 @@ const Canvas2D = memo(function Canvas2D({
     ro.observe(el);
     updateSize();
     return () => ro.disconnect();
-  }, [interactive]);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -161,14 +166,15 @@ const Canvas2D = memo(function Canvas2D({
     const { minYData, maxYData, yMin, yMax, spanY } = yBounds;
 
     const marginX = 48;
-    const marginTop = 40;
-    const marginBottom = 38;
+    const marginTop = 23;
+    const marginBottom = 36;
     const plotWidth = Math.max(40, width - 2 * marginX);
     const plotHeight = Math.max(40, height - marginTop - marginBottom);
 
     const toSX = (x) => marginX + ((x - minX) / spanX) * plotWidth;
     const toSY = (y) => marginTop + plotHeight - ((y - yMin) / spanY) * plotHeight;
-    const clampSY = (sy) => Math.max(marginTop + 10, Math.min(height - marginBottom - 6, sy));
+    const badges = [];
+    const limitBadges = [];
     viewRef.current = { marginX, plotWidth, minX, spanX };
 
     ctx.font = '10px monospace';
@@ -256,26 +262,18 @@ const Canvas2D = memo(function Canvas2D({
       const yBot = toSY(s.lo);
       const hPx = Math.max(1, yBot - yTop);
 
-      ctx.fillStyle = selected ? 'rgba(251, 191, 36, 0.62)' : 'rgba(59, 130, 246, 0.22)';
+      ctx.fillStyle = selected ? 'rgba(251, 191, 36, 0.62)' : 'rgba(59, 130, 246, 0.28)';
       ctx.strokeStyle = selected ? COLORS.element : COLORS.slice;
-      ctx.lineWidth = selected ? 2 : 1;
+      ctx.lineWidth = selected ? 2 : 1.25;
       ctx.fillRect(x0, yTop, w, hPx);
       ctx.strokeRect(x0, yTop, w, hPx);
 
-      // Punto muestra x_i* sobre la curva superior (muestra claramente izquierda / derecha / punto medio)
-      if (showRiemann) {
-        const sxSample = toSX(xSample);
-        ctx.beginPath();
-        ctx.arc(sxSample, toSY(s.f), selected ? 3.2 : 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = selected ? COLORS.elementText : COLORS.f;
-        ctx.fill();
-      }
       return s;
     };
 
     if (showRiemann) {
       for (const sl of riemannSlices) {
-        if (sl.index === safeElement.index) continue;
+        if (showElement && sl.index === safeElement.index) continue;
         drawSliceRect(sl.xc, sl.xSample, sl.dx, false, sl);
       }
     }
@@ -310,31 +308,52 @@ const Canvas2D = memo(function Canvas2D({
     if (hasG) plotCurveSamples(gCurveSamples, COLORS.g);
     ctx.restore();
 
-    // Etiquetas de f(x) y g(x) dentro del área visible
-    const drawCurveLabel = (fn, color, label, dyOffset = -8) => {
-      const yb = evalAt(fn, safeB);
-      if (Number.isFinite(yb)) {
-        ctx.fillStyle = color;
-        ctx.font = 'bold 11px monospace';
-        ctx.textAlign = 'left';
-        const lx = Math.min(toSX(safeB) + 6, width - marginX - 34);
-        const ly = clampSY(toSY(yb) + dyOffset);
-        ctx.fillText(label, lx, ly);
-      }
+    const showSamplePoints = showRiemann && slicesCount <= 25;
+    const drawSamplePoint = (x, y, selected) => {
+      ctx.beginPath();
+      ctx.arc(toSX(x), toSY(y), selected ? 3.2 : 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = selected ? COLORS.elementText : COLORS.slice;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
     };
-    drawCurveLabel(f, COLORS.f, 'f(x)', -7);
-    if (hasG) drawCurveLabel(g, COLORS.g, 'g(x)', 12);
+    if (showSamplePoints) {
+      for (const sl of riemannSlices) {
+        if (!sl.valid || (showElement && sl.index === safeElement.index)) continue;
+        drawSamplePoint(sl.xSample, sl.f, false);
+      }
+    }
+
+    for (const point of crossings) {
+      const x = toSX(point.x);
+      const y = toSY(point.y);
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.34)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#a16207';
+      ctx.fill();
+    }
+
+    const queueCurveLabel = (point, text, color, dy) => {
+      if (!point?.isValid) return;
+      badges.push({ x: toSX(point.x), y: toSY(point.y) + dy, text, color, side: 'right', leader: true });
+    };
+    queueCurveLabel(fSamples.at(-1), 'f(x)', COLORS.f, -3);
+    if (hasG) queueCurveLabel(gSamples.at(-1), 'g(x)', COLORS.g, 3);
 
     // ---- Elemento diferencial + radios ----------------------------------------
-    if (showElement || showRiemann) {
+    if (showElement) {
       const xEval = safeElement.xSample ?? safeElement.xc;
       const s = drawSliceRect(safeElement.xc, xEval, safeElement.dx, true);
       const sxc = toSX(safeElement.xc);
 
       if (s && s.valid) {
+        if (showSamplePoints) drawSamplePoint(xEval, s.f, true);
         ctx.lineWidth = 2;
-        ctx.font = 'bold 11px monospace';
-        ctx.textAlign = 'left';
         if (axis === 'x') {
           let farEdge;
           let nearEdge = null;
@@ -353,11 +372,10 @@ const Canvas2D = memo(function Canvas2D({
           ctx.moveTo(sxc - 5, toSY(safeOffset));
           ctx.lineTo(sxc - 5, toSY(farEdge));
           ctx.stroke();
-          ctx.fillText(
-            `R = ${s.R.toFixed(2)}`,
-            Math.min(sxc + 8, width - marginX - 58),
-            clampSY((toSY(safeOffset) + toSY(farEdge)) / 2)
-          );
+          badges.push({
+            text: `R = ${s.R.toFixed(2)}`, color: COLORS.elementText, x: sxc - 5,
+            y: (toSY(safeOffset) + toSY(farEdge)) / 2, side: 'left', leader: true,
+          });
           if (nearEdge !== null && s.r > 1e-9) {
             ctx.strokeStyle = '#d97706';
             ctx.fillStyle = '#d97706';
@@ -365,11 +383,10 @@ const Canvas2D = memo(function Canvas2D({
             ctx.moveTo(sxc + 5, toSY(safeOffset));
             ctx.lineTo(sxc + 5, toSY(nearEdge));
             ctx.stroke();
-            ctx.fillText(
-              `r = ${s.r.toFixed(2)}`,
-              Math.min(sxc + 8, width - marginX - 58),
-              clampSY((toSY(safeOffset) + toSY(nearEdge)) / 2 + 14)
-            );
+            badges.push({
+              text: `r = ${s.r.toFixed(2)}`, color: COLORS.elementText, x: sxc + 5,
+              y: (toSY(safeOffset) + toSY(nearEdge)) / 2, side: 'right', leader: true,
+            });
           }
         } else {
           const ym = (s.lo + s.hi) / 2;
@@ -381,14 +398,13 @@ const Canvas2D = memo(function Canvas2D({
           ctx.lineTo(sxc, toSY(ym));
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.textAlign = 'center';
-          ctx.fillText(`ρ = ${s.radius.toFixed(2)}`, (toSX(safeOffset) + sxc) / 2, clampSY(toSY(ym) - 7));
-          ctx.textAlign = 'left';
-          ctx.fillText(
-            `h = ${s.height.toFixed(2)}`,
-            Math.min(sxc + 10, width - marginX - 58),
-            clampSY(toSY(ym) + 4)
-          );
+          badges.push({
+            text: `ρ = ${s.radius.toFixed(2)}`, color: COLORS.elementText,
+            x: (toSX(safeOffset) + sxc) / 2, y: toSY(ym) - 11, leader: true,
+          }, {
+            text: `h = ${s.height.toFixed(2)}`, color: COLORS.elementText,
+            x: sxc, y: toSY(ym) + 4, side: 'right', leader: true,
+          });
         }
       }
     }
@@ -406,11 +422,11 @@ const Canvas2D = memo(function Canvas2D({
       ctx.moveTo(sx, marginTop);
       ctx.lineTo(sx, height - marginBottom);
       ctx.stroke();
-      ctx.fillText(idx === 0 ? `a = ${+val.toFixed(3)}` : `b = ${+val.toFixed(3)}`, sx, height - marginBottom + 28);
+      limitBadges.push({ text: `${idx === 0 ? 'a' : 'b'} = ${+val.toFixed(3)}`, color: COLORS.f, x: sx, y: height - 10 });
     });
     ctx.setLineDash([]);
 
-    if (showElement || showRiemann) {
+    if (showElement) {
       const xEval = safeElement.xSample ?? safeElement.xc;
       const sx = toSX(xEval);
       const base = height - marginBottom;
@@ -431,45 +447,29 @@ const Canvas2D = memo(function Canvas2D({
       ctx.fillStyle = COLORS.elementText;
       ctx.textAlign = 'center';
       const labelPrefix = showRiemann ? 'xᵢ*' : 'x';
-      ctx.fillText(`${labelPrefix} = ${Number(xEval || 0).toFixed(2)}`, sx, marginTop - 8 + (axis === 'y' ? 14 : 0));
+      badges.unshift({ text: `${labelPrefix} = ${xEval.toFixed(2)}`, color: COLORS.elementText, x: sx, y: 11 });
     }
 
-    // ---- Eje de revolución (dibujado al final para quedar siempre en primer plano) ----
+    // El eje conserva su trazo. Su etiqueta tiene un espacio fijo en el encabezado.
     ctx.save();
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = COLORS.axisRev;
-    ctx.fillStyle = COLORS.axisRev;
-    ctx.lineWidth = 2;
-    ctx.font = 'bold 11px monospace';
+    ctx.lineWidth = 1.75;
     ctx.beginPath();
     if (axis === 'x') {
       const sy = toSY(safeOffset);
       ctx.moveTo(marginX, sy);
       ctx.lineTo(width - marginX, sy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.textAlign = 'left';
-      const labelText = `Eje de giro: y = ${safeOffset}`;
-      const labelY = clampSY(sy - 7);
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.strokeText(labelText, marginX + 8, labelY);
-      ctx.fillText(labelText, marginX + 8, labelY);
     } else {
       const sx = toSX(safeOffset);
       ctx.moveTo(sx, marginTop);
       ctx.lineTo(sx, height - marginBottom);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.textAlign = 'center';
-      const labelText = `Eje de giro: x = ${safeOffset}`;
-      const labelY = marginTop - 8;
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.strokeText(labelText, sx, labelY);
-      ctx.fillText(labelText, sx, labelY);
     }
+    ctx.stroke();
     ctx.restore();
+
+    drawPlotBadges(ctx, badges, { left: marginX, right: width - 4, top: 2, bottom: height - marginBottom });
+    drawPlotBadges(ctx, limitBadges, { left: 4, right: width - 4, top: height - 19, bottom: height - 1 });
   }, [
     f,
     g,
@@ -482,9 +482,11 @@ const Canvas2D = memo(function Canvas2D({
     showElement,
     showRiemann,
     riemannSlices,
+    slicesCount,
     regionSamples,
     xBounds,
     curveSamples,
+    crossings,
     yBounds,
     size,
   ]);
@@ -515,9 +517,9 @@ const Canvas2D = memo(function Canvas2D({
 
   const handlePointerMove = useCallback(
     (e) => {
-      if (draggingRef.current) moveFromPointer(e);
+      if (interactive && draggingRef.current) moveFromPointer(e);
     },
-    [moveFromPointer]
+    [interactive, moveFromPointer]
   );
 
   const handlePointerUp = useCallback((e) => {
@@ -534,9 +536,12 @@ const Canvas2D = memo(function Canvas2D({
 
   return (
     <div className={`${GLASS} relative w-full h-full flex flex-col overflow-hidden`}>
-      <div className="absolute top-2.5 left-3 z-0 flex items-center gap-2 pointer-events-none">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2.5 pt-1.5">
         <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 shadow-sm">
           Plano 2D: Región Generatriz R
+        </span>
+        <span className="rounded-full border border-rose-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-rose-700 shadow-sm">
+          Eje: {axis === 'x' ? 'y' : 'x'} = {safeOffset}
         </span>
       </div>
 

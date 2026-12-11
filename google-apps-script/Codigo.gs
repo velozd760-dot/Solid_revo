@@ -9,7 +9,7 @@
  *    - Ejecutar como: Yo (tu cuenta)
  *    - Quién tiene acceso: Cualquier usuario (Anyone)
  * 4. Autoriza los permisos solicitados y copia la URL terminada en `/exec`.
- * 5. Pega esa URL en tu archivo `.env` bajo la clave `VITE_SHEETS_API_URL`.
+ * 5. Pega esa URL en tu archivo `.env` bajo la clave `VITE_GOOGLE_SCRIPT_URL`.
  */
 
 var TARGET_SHEET_NAME = 'Calificaciones';
@@ -53,6 +53,9 @@ function doPost(e) {
     lockAcquired = true;
 
     var payload = parseRequestPayload(e);
+    if (payload && e.parameter && e.parameter.intento) {
+      return guardarEvaluacion(payload, e.parameter.intento);
+    }
     if (!payload) {
       return buildJsonResponse({
         ok: false,
@@ -225,4 +228,28 @@ function buildJsonResponse(data) {
   return ContentService
     .createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// doPost mantiene el bloqueo hasta que la fila queda guardada.
+function guardarEvaluacion(payload, intento) {
+  var nombre = sanitizeSheetText(payload.nombre, 150);
+  var codigo = sanitizeSheetText(payload.cedula_codigo, 80);
+  if (!nombre || !codigo || !/^[a-f0-9-]{36}$/i.test(intento) ||
+      !/^\d+\.\d\/\d+$/.test(payload.nota) || !/^\d+m [0-5]\ds$/.test(payload.tiempo)) {
+    return buildJsonResponse({ ok: false, error: 'Datos de evaluación inválidos.' });
+  }
+  var libro = SpreadsheetApp.getActiveSpreadsheet();
+  var hoja = libro.getSheetByName('Evaluación Sumativa') || libro.insertSheet('Evaluación Sumativa');
+  if (!hoja.getLastRow()) {
+    hoja.appendRow(['Fecha', 'Nombre', 'Cédula o código', 'Nota', 'Tiempo', 'Intento']);
+  }
+  var filas = hoja.getLastRow() - 1;
+  if (filas && hoja.getRange(2, 6, filas, 1).createTextFinder(intento).matchEntireCell(true).findNext()) {
+    return buildJsonResponse({ ok: true, duplicado: true });
+  }
+  var fila = hoja.getLastRow() + 1;
+  hoja.getRange(fila, 3, 1, 3).setNumberFormat('@');
+  hoja.getRange(fila, 1, 1, 6).setValues([[new Date(), nombre, codigo, payload.nota, payload.tiempo, intento]]);
+  SpreadsheetApp.flush();
+  return buildJsonResponse({ ok: true });
 }

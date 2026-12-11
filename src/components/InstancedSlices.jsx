@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -54,6 +54,7 @@ void main() {
 export default memo(function InstancedSlices({ slices, axis, axisOffset, angleRad,
   selectedIndex, wireframe, thetaSegments }) {
   const invalidate = useThree(state => state.invalidate);
+  const materialRef = useRef(null);
   const capacity = slices.length > 120 ? 500 : 120;
   const geometry = useMemo(() => makeTemplate(thetaSegments, capacity), [thetaSegments, capacity]);
   const uniforms = useMemo(() => ({
@@ -66,7 +67,9 @@ export default memo(function InstancedSlices({ slices, axis, axisOffset, angleRa
     let count = 0;
     for (const slice of slices) {
       if (!slice.valid || slice.index === selectedIndex) continue;
-      attribute.setXYZW(count++, slice.x0, slice.x1, slice.lo, slice.hi);
+      // Separación visual dentro del subintervalo, sin cambiar el volumen de la suma.
+      const inset = (slice.x1 - slice.x0) * 0.03;
+      attribute.setXYZW(count++, slice.x0 + inset, slice.x1 - inset, slice.lo, slice.hi);
     }
     geometry.instanceCount = count;
     attribute.clearUpdateRanges();
@@ -75,13 +78,14 @@ export default memo(function InstancedSlices({ slices, axis, axisOffset, angleRa
     invalidate();
   }, [geometry, slices, selectedIndex, invalidate]);
   useLayoutEffect(() => {
-    uniforms.sweep.value = Math.max(0.001, angleRad);
-    uniforms.offset.value = axisOffset;
-    uniforms.vertical.value = Number(axis === 'y');
+    const material = materialRef.current;
+    material.uniforms.sweep.value = Math.max(0.001, angleRad);
+    material.uniforms.offset.value = axisOffset;
+    material.uniforms.vertical.value = Number(axis === 'y');
     invalidate();
-  }, [uniforms, axis, axisOffset, angleRad, invalidate]);
+  }, [axis, axisOffset, angleRad, invalidate]);
   return <mesh geometry={geometry} renderOrder={1} frustumCulled={false}>
-    <shaderMaterial uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}
+    <shaderMaterial ref={materialRef} uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}
       side={THREE.DoubleSide} transparent forceSinglePass depthWrite={false} wireframe={wireframe} />
   </mesh>;
 });

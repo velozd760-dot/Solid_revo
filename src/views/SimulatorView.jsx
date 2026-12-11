@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useState } from 'react';
+import React, { memo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Box, Calculator, LineChart } from 'lucide-react';
 import ControlsPanel from '../components/ControlsPanel';
@@ -35,18 +35,6 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
 
   const sim = useSimulator(isActive, !isMobile || mobileStage === '2d' || (!isPortrait && mobileStage === '3d'));
 
-  const handleTogglePlay = useCallback(() => {
-    if (!sim.isPlaying && sim.angleDeg >= 360) {
-      sim.setAngleDeg(0);
-    }
-    sim.setIsPlaying((prev) => !prev);
-  }, [sim]);
-
-  const handleCloseSheet = useCallback(() => {
-    setIsSheetOpen(false);
-    setMobileStage('3d');
-  }, []);
-
   const controlsProps = {
     expression: sim.expression,
     setExpression: sim.setExpression,
@@ -63,12 +51,6 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     setAxis: sim.setAxis,
     axisOffset: sim.axisOffset,
     setAxisOffset: sim.setAxisOffset,
-    angleDeg: sim.angleDeg,
-    setAngleDeg: sim.setAngleDeg,
-    isPlaying: sim.isPlaying,
-    setIsPlaying: sim.setIsPlaying,
-    isAnimatingPreset: sim.isAnimatingPreset,
-    startRevolutionAnimation: sim.startRevolutionAnimation,
     slicesCount: sim.slicesCount,
     setSlicesCount: sim.setSlicesCount,
     showRiemann: sim.showRiemann,
@@ -92,8 +74,6 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     setActiveTab: sim.setPanelTab,
     preset: sim.preset,
     setPreset: sim.setPreset,
-    cutAnglePref: sim.cutAnglePref,
-    setCutAnglePref: sim.setCutAnglePref,
     onAxisDragChange: sim.setIsAdjustingAxis,
     onResetDefaults: sim.resetSimulatorState,
   };
@@ -125,9 +105,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     angleDeg: sim.angleDeg,
     setAngleDeg: sim.setAngleDeg,
     setIsPlaying: sim.setIsPlaying,
-    isAnimatingPreset: sim.isAnimatingPreset,
-    animationTrigger: sim.animationTrigger,
-    endRevolutionAnimation: sim.endRevolutionAnimation,
+    isPlaying: sim.isPlaying,
     slicesCount: sim.slicesCount,
     element: sim.element,
     showElement: sim.showElement,
@@ -231,37 +209,34 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
           isOpen={isSheetOpen}
           onOpenChange={setIsSheetOpen}
           expression={sim.expression}
-          angleDeg={sim.angleDeg}
-          isPlaying={sim.isPlaying}
-          onTogglePlay={handleTogglePlay}
         >
-          <ControlsPanel {...controlsProps} isBottomSheet onCloseSheet={handleCloseSheet} />
+          <ControlsPanel {...controlsProps} isBottomSheet />
         </MobileBottomSheet>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-[calc(100vh-76px)] overflow-hidden p-4 grid grid-cols-12 gap-4">
+    <div className="relative w-full h-full min-h-0 overflow-hidden p-2.5 grid grid-cols-[minmax(0,24%)_minmax(0,1fr)_minmax(0,27%)] gap-2.5 lg:grid-cols-[minmax(0,clamp(240px,23vw,320px))_minmax(0,1fr)_minmax(0,clamp(240px,25vw,340px))]">
       {error}
-      {/* 1. Panel de Control: col-span-3 con scroll interno independiente */}
-      <div className="col-span-4 lg:col-span-3 h-full max-h-full min-h-0 overflow-y-auto overscroll-contain">
+      {/* 1. Panel de Control */}
+      <div className="min-w-0 min-h-0 overflow-hidden">
         <ControlsPanel {...controlsProps} />
       </div>
 
       {/* 2 & 3. Visores Cartesiano 2D y WebGL 3D apilados verticalmente */}
-      <main className="col-span-4 lg:col-span-5 xl:col-span-6 h-full max-h-full min-h-0 flex flex-col gap-4 overflow-hidden">
-        <div className="h-1/2 min-h-0 w-full overflow-hidden">
+      <main className="min-w-0 min-h-0 grid grid-rows-[minmax(0,42fr)_minmax(0,58fr)] gap-2.5 overflow-hidden">
+        <div className="min-h-0 min-w-0 overflow-hidden">
           {plot}
         </div>
 
-        <div className="h-1/2 min-h-0 w-full overflow-hidden">
+        <div className="min-h-0 min-w-0 overflow-hidden">
           <Canvas3D {...canvas3DProps} />
         </div>
       </main>
 
       {/* 4. Panel de Fórmulas y Paso a Paso */}
-      <aside className="col-span-4 lg:col-span-4 xl:col-span-3 h-full max-h-full min-h-0 overflow-hidden">
+      <aside className="min-w-0 min-h-0 overflow-hidden">
         {formulas}
       </aside>
     </div>

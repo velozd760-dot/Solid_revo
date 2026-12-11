@@ -7,9 +7,16 @@ import {
   Maximize,
   Minimize,
   Trophy,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import MathBackground from './components/MathBackground';
 import LandingView from './views/LandingView';
+import {
+  initGlobalClickSounds,
+  isSoundEnabled,
+  setSoundEnabled as persistSoundEnabled,
+} from './utils/soundEngine';
 const SimulatorView = React.lazy(() => import('./views/SimulatorView'));
 const TheoryView = React.lazy(() => import('./views/TheoryView'));
 const ChallengesView = React.lazy(() => import('./views/ChallengesView'));
@@ -54,6 +61,14 @@ export default function App() {
   const [simulatorSession, setSimulatorSession] = useState(0);
   // Estado global de Pantalla Completa sincronizado con la Fullscreen API nativa
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // Estado global de sonido UI (persistido en localStorage)
+  const [soundEnabled, setSoundEnabledState] = useState(() => isSoundEnabled());
+
+  useEffect(() => initGlobalClickSounds(), []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabledState((prev) => persistSoundEnabled(!prev));
+  }, []);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -92,7 +107,14 @@ export default function App() {
   if (activeTab === 'landing') {
     return (
       <div translate="no" className="notranslate w-full min-h-[100dvh] lg:h-screen overflow-y-auto lg:overflow-hidden font-sans">
-        <LandingView onNavigate={handleNavigate} tabs={NAV_TABS} isFullscreen={isFullscreen} onFullscreen={toggleFullscreen} />
+        <LandingView
+          onNavigate={handleNavigate}
+          tabs={NAV_TABS}
+          isFullscreen={isFullscreen}
+          onFullscreen={toggleFullscreen}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+        />
       </div>
     );
   }
@@ -180,20 +202,37 @@ export default function App() {
           </nav>
 
           {(activeTab === 'theory' || activeTab === 'simulator' || activeTab === 'challenges') && (
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'}
-              aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-              aria-pressed={isFullscreen}
-              className="min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] p-2 sm:p-2.5 rounded-full bg-blue-950/35 hover:bg-white/10 border border-white/25 text-white transition-colors duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center cursor-pointer shadow-inner shrink-0"
-            >
-              {isFullscreen ? (
-                <Minimize className="w-4 h-4 text-amber-300" />
-              ) : (
-                <Maximize className="w-4 h-4 text-white" />
-              )}
-            </button>
+            <>
+              <button
+                type="button"
+                data-sound="none"
+                onClick={toggleSound}
+                title={soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos'}
+                aria-label={soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos'}
+                aria-pressed={soundEnabled}
+                className="min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] p-2 sm:p-2.5 rounded-full bg-blue-950/35 hover:bg-white/10 border border-white/25 text-white transition-colors duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center cursor-pointer shadow-inner shrink-0"
+              >
+                {soundEnabled ? (
+                  <Volume2 className="w-4 h-4 text-white" />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-white/60" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'}
+                aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                aria-pressed={isFullscreen}
+                className="min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] p-2 sm:p-2.5 rounded-full bg-blue-950/35 hover:bg-white/10 border border-white/25 text-white transition-colors duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center cursor-pointer shadow-inner shrink-0"
+              >
+                {isFullscreen ? (
+                  <Minimize className="w-4 h-4 text-amber-300" />
+                ) : (
+                  <Maximize className="w-4 h-4 text-white" />
+                )}
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -226,7 +265,7 @@ export default function App() {
             }
           >
             <React.Suspense fallback={<p role="status" className="p-4">Cargando vista…</p>}>
-              {activeTab === 'theory' && <TheoryView onNavigate={handleNavigate} />}
+              {activeTab === 'theory' && <TheoryView />}
               {activeTab === 'simulator' && (
                 <SimulatorView
                   key={simulatorSession}

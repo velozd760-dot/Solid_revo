@@ -1,15 +1,11 @@
 import React, { memo, startTransition, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import {
-  Play,
-  Pause,
   RotateCcw,
   Sliders,
   Layers,
-  Box,
   Sparkles,
   Eye,
   AlertCircle,
-  Scissors,
   TrendingDown,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -38,7 +34,7 @@ const PANEL_TABS = [
 // text-base en móviles previene el zoom automático de iOS Safari al enfocar inputs;
 // min-h-[44px] asegura área táctil accesible en celulares.
 const inputBase =
-  'w-full min-h-[44px] md:min-h-[38px] bg-white border rounded-xl md:rounded-lg px-3 py-2 text-base md:text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition';
+  'w-full min-h-[44px] md:min-h-0 md:h-9 bg-white border rounded-xl md:rounded-lg px-3 py-2 md:py-1.5 text-base md:text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition';
 const inputOk = 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20';
 const inputBad = 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/20';
 
@@ -91,12 +87,6 @@ const ControlsPanel = memo(function ControlsPanel({
   setAxis,
   axisOffset = DEFAULT_SIMULATOR_STATE.axisOffset,
   setAxisOffset,
-  angleDeg = DEFAULT_SIMULATOR_STATE.angleDeg,
-  setAngleDeg,
-  isPlaying = DEFAULT_SIMULATOR_STATE.isPlaying,
-  setIsPlaying,
-  isAnimatingPreset = false,
-  startRevolutionAnimation,
   slicesCount = DEFAULT_SIMULATOR_STATE.slicesCount,
   setSlicesCount,
   showRiemann = DEFAULT_SIMULATOR_STATE.showRiemann,
@@ -120,12 +110,9 @@ const ControlsPanel = memo(function ControlsPanel({
   setActiveTab: setActiveTabProp,
   preset: presetProp,
   setPreset: setPresetProp,
-  cutAnglePref: cutAnglePrefProp,
-  setCutAnglePref: setCutAnglePrefProp,
   onAxisDragChange,
   onResetDefaults,
   isBottomSheet = false,
-  onCloseSheet,
 }) {
   const lastPulse = useRef(-Infinity);
   const pulse = () => {
@@ -138,7 +125,6 @@ const ControlsPanel = memo(function ControlsPanel({
   };
   const [localTab, setLocalTab] = useState(DEFAULT_SIMULATOR_STATE.panelTab);
   const [localPreset, setLocalPreset] = useState(DEFAULT_SIMULATOR_STATE.preset);
-  const [localCutAnglePref, setLocalCutAnglePref] = useState(DEFAULT_SIMULATOR_STATE.cutAnglePref);
 
   const [isAxisPending, startAxisTransition] = useTransition();
   const [optimisticAxis, setOptimisticAxis] = useState(null);
@@ -158,8 +144,6 @@ const ControlsPanel = memo(function ControlsPanel({
   const setActiveTab = setActiveTabProp ?? setLocalTab;
   const preset = presetProp ?? localPreset;
   const setPreset = setPresetProp ?? setLocalPreset;
-  const cutAnglePref = cutAnglePrefProp ?? localCutAnglePref;
-  const setCutAnglePref = setCutAnglePrefProp ?? setLocalCutAnglePref;
 
   const reportAxisDrag = useCallback(
     (active) => {
@@ -302,25 +286,6 @@ const ControlsPanel = memo(function ControlsPanel({
 
   const diffName = displayedAxis === 'x' ? 'arandela' : 'capa cilíndrica';
   const diffPlural = displayedAxis === 'x' ? 'arandelas' : 'capas';
-  const isCrossSectionActive = angleDeg < 359.5;
-
-  const handleToggleCrossSection = useCallback(
-    (enabled) => {
-      setIsPlaying(false);
-      setAngleDeg(enabled ? cutAnglePref : 360);
-    },
-    [setIsPlaying, setAngleDeg, cutAnglePref]
-  );
-
-  const handleSelectCutAngle = useCallback(
-    (deg) => {
-      setIsPlaying(false);
-      setCutAnglePref(deg);
-      setAngleDeg(deg);
-    },
-    [setIsPlaying, setCutAnglePref, setAngleDeg]
-  );
-
   const handleToggleRiemann = useCallback(
     (checked) => {
       setShowRiemann(checked);
@@ -329,36 +294,6 @@ const ControlsPanel = memo(function ControlsPanel({
     [setShowRiemann, riemannMode, setRiemannMode]
   );
 
-  const handlePlayPause = useCallback(() => {
-    if (!isPlaying && angleDeg >= 360) setAngleDeg(0);
-    setIsPlaying?.(!isPlaying);
-  }, [isPlaying, angleDeg, setAngleDeg, setIsPlaying]);
-
-  const handleSetFullSolid = useCallback(() => {
-    setIsPlaying?.(false);
-    setAngleDeg(360);
-  }, [setIsPlaying, setAngleDeg]);
-
-  const handleResetAngle = useCallback(() => {
-    setIsPlaying?.(false);
-    setAngleDeg(0);
-  }, [setIsPlaying, setAngleDeg]);
-
-  const handleAngleSliderChange = useCallback(
-    (e) => {
-      setIsPlaying?.(false);
-      setAngleDeg(parseFloat(e.target.value));
-    },
-    [setIsPlaying, setAngleDeg]
-  );
-
-  const handleStartRevolutionAnimation = useCallback(() => {
-    startRevolutionAnimation?.();
-    if (isBottomSheet) {
-      onCloseSheet?.();
-    }
-  }, [startRevolutionAnimation, isBottomSheet, onCloseSheet]);
-
   const containerClass = isBottomSheet
     ? 'notranslate w-full flex flex-col text-slate-800 select-none bg-white'
     : `${GLASS} notranslate w-full h-full shrink-0 flex flex-col overflow-hidden text-slate-800 select-none`;
@@ -366,7 +301,7 @@ const ControlsPanel = memo(function ControlsPanel({
   return (
     <aside translate="no" className={containerClass}>
       {/* Header */}
-      <div className="p-4 md:p-3.5 2xl:p-4 pb-3 border-b border-slate-200/80">
+      <div className="p-3 md:p-2.5 border-b border-slate-200/80">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
@@ -377,7 +312,7 @@ const ControlsPanel = memo(function ControlsPanel({
                 Panel de control
               </h1>
               <p className="text-[11px] text-slate-500 truncate">
-                Define la región, el eje y el giro
+                Define la región y el eje
               </p>
             </div>
           </div>
@@ -396,7 +331,7 @@ const ControlsPanel = memo(function ControlsPanel({
         </div>
 
         {/* Tab Navigation (>= 44px touch height on mobile) */}
-        <div className="grid grid-cols-3 md:flex md:flex-wrap xl:flex-nowrap md:items-center gap-1.5 md:gap-1 mt-3 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80 text-xs md:text-[10.5px] 2xl:text-xs font-semibold">
+        <div className="grid grid-cols-3 md:flex md:flex-wrap xl:flex-nowrap md:items-center gap-1.5 md:gap-1 mt-2 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80 text-xs md:text-[10.5px] 2xl:text-xs font-semibold">
           {PANEL_TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -417,39 +352,39 @@ const ControlsPanel = memo(function ControlsPanel({
 
       {/* Scrollable Content (con aislamiento de scroll para no mover el canvas) */}
       <div
-        className={`p-4 space-y-5 text-sm ${
+        className={`p-3 space-y-2.5 text-sm ${
           isBottomSheet ? '' : 'flex-1 overflow-y-auto overscroll-contain touch-pan-y'
         }`}
       >
-        {/* Quick Presets */}
-        <div>
-          <label className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Ejemplos didácticos
-          </label>
-          <select
-            className="w-full min-h-[44px] md:min-h-[38px] bg-white border border-slate-200 rounded-xl md:rounded-lg px-3 py-2 text-base md:text-xs text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-            aria-label="Ejemplos didácticos"
-            value={preset}
-            onChange={handlePresetSelect}
-          >
-            <option value="" disabled>
-              Selecciona un ejemplo...
-            </option>
-            {PRESETS.map((p) => (
-              <option key={p.label} value={p.label} className="bg-white text-slate-800">
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
         {activeTab === 'parameters' && (
           <>
+            {/* Quick Presets */}
+            <div>
+              <label className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Ejemplos didácticos
+              </label>
+              <select
+                className="w-full min-h-[44px] md:min-h-0 md:h-9 bg-white border border-slate-200 rounded-xl md:rounded-lg px-3 py-2 md:py-1.5 text-base md:text-xs text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                aria-label="Ejemplos didácticos"
+                value={preset}
+                onChange={handlePresetSelect}
+              >
+                <option value="" disabled>
+                  Selecciona un ejemplo...
+                </option>
+                {PRESETS.map((p) => (
+                  <option key={p.label} value={p.label} className="bg-white text-slate-800">
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* f(x) */}
             <div className="space-y-1.5">
               <div className="flex justify-between items-center">
                 <label className="text-xs font-semibold text-slate-700">
-                  {useG ? 'Curva superior' : 'Curva generatriz'}{' '}
+                  {useG ? 'Primera curva' : 'Curva generatriz'}{' '}
                   <span className="text-blue-600 font-mono">f(x)</span>
                 </label>
                 <Badge ok={parserStatus.isValid} />
@@ -474,14 +409,13 @@ const ControlsPanel = memo(function ControlsPanel({
                 checked={useG}
                 onChange={setUseG}
                 title="Región entre dos curvas (g(x))"
-                subtitle="Método de arandelas: V = π ∫ [R(x)² − r(x)²] dx"
+                subtitle="Define la segunda frontera de la región."
               />
               {useG && (
                 <div className="space-y-1.5 border-l-2 border-indigo-400/70 ml-1.5 pl-3">
                   <div className="flex justify-between items-center">
                     <label className="text-xs font-semibold text-slate-700">
-                      Curva inferior <span className="text-indigo-600 font-mono">g(x)</span>{' '}
-                      <span className="text-slate-400 font-normal">(piso)</span>
+                      Segunda curva <span className="text-indigo-600 font-mono">g(x)</span>
                     </label>
                     <Badge ok={gStatus.isValid} />
                   </div>
@@ -496,11 +430,6 @@ const ControlsPanel = memo(function ControlsPanel({
                   />
                   {gStatus.error && <p className="text-[11px] text-rose-600">{gStatus.error}</p>}
                 </div>
-              )}
-              {!useG && (
-                <p className="text-[11px] text-slate-500 px-1">
-                  Sin g(x), la región queda entre f(x) y el eje x (g(x) = 0).
-                </p>
               )}
             </div>
 
@@ -528,19 +457,11 @@ const ControlsPanel = memo(function ControlsPanel({
                   className={`${inputBase} md:!py-1.5 md:!text-xs ${boundsStatus.bOk ? inputOk : inputBad}`}
                 />
               </div>
-              <p
-                className={`col-span-2 text-[11px] flex items-start gap-1 ${
-                  boundsStatus.message ? 'text-rose-600' : 'text-slate-500'
-                }`}
-              >
-                {boundsStatus.message ? (
-                  <>
-                    <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" /> {boundsStatus.message}
-                  </>
-                ) : (
-                  'Acepta números y expresiones: pi, pi/2, 2*pi, sqrt(2)…'
-                )}
-              </p>
+              {boundsStatus.message && (
+                <p className="col-span-2 flex items-start gap-1 text-[11px] text-rose-600">
+                  <AlertCircle className="mt-0.5 size-3 shrink-0" /> {boundsStatus.message}
+                </p>
+              )}
             </div>
 
             {/* Axis of Revolution */}
@@ -592,17 +513,6 @@ const ControlsPanel = memo(function ControlsPanel({
               </div>
             </div>
 
-            {/* Method (automatic) */}
-            <div className="flex items-start gap-2 p-2.5 rounded-lg bg-blue-50/80 border border-blue-200/80 text-[11px] text-blue-800">
-              <Layers className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-600" />
-              <span>
-                <b className="text-blue-900">Método:</b>{' '}
-                {displayedAxis === 'x'
-                  ? 'discos / arandelas (cortes perpendiculares al eje horizontal).'
-                  : 'capas cilíndricas (cortes paralelos al eje vertical).'}{' '}
-                Se elige automáticamente según el eje.
-              </span>
-            </div>
           </>
         )}
 
@@ -621,7 +531,7 @@ const ControlsPanel = memo(function ControlsPanel({
                 <span>
                   Posición <span className="font-mono">xᵢ</span> en [a, b]
                 </span>
-                <span className="font-mono text-amber-600 font-bold tabular-nums">
+                <span className={`font-mono font-bold tabular-nums ${showElement ? 'text-amber-600' : 'text-slate-500'}`}>
                   {xi.toFixed(3)}
                 </span>
               </div>
@@ -632,11 +542,14 @@ const ControlsPanel = memo(function ControlsPanel({
                 step={(rangeB - rangeA) / 400 || 0.01}
                 aria-label="Posición del elemento diferencial"
                 value={xi}
+                disabled={!showElement}
                 onChange={(e) => { pulse(); setXi(e.target.valueAsNumber); }}
-                className="w-full accent-amber-500 cursor-pointer"
+                className="w-full accent-amber-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               />
               <p className="text-[11px] text-slate-500">
-                También puedes arrastrar sobre el plano 2D para mover el elemento.
+                {showElement
+                  ? 'También puedes arrastrar sobre el plano 2D para mover el elemento.'
+                  : 'Activa el elemento diferencial para ajustar su posición.'}
               </p>
             </div>
 
@@ -800,54 +713,6 @@ const ControlsPanel = memo(function ControlsPanel({
         {/* Tab 3: Display Settings */}
         {activeTab === 'display' && (
           <div className="space-y-4">
-            <div className={`${GLASS_INNER} space-y-2 p-3`}>
-              <label className="flex items-center justify-between gap-3 cursor-pointer min-h-[44px]">
-                <div className="flex items-start gap-2">
-                  <Scissors className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-                  <div>
-                    <span className="text-xs font-semibold text-slate-800 block">
-                      Corte Transversal (180° / 270°)
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Abre el sólido para observar el hueco interior generado por r(x)
-                    </span>
-                  </div>
-                </div>
-                <span className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-end shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={isCrossSectionActive}
-                    onChange={(e) => handleToggleCrossSection(e.target.checked)}
-                    className="w-5 h-5 md:w-4 md:h-4 accent-blue-600 cursor-pointer shrink-0"
-                  />
-                </span>
-              </label>
-
-              <div className="grid grid-cols-3 gap-1.5 pt-1">
-                {[
-                  { deg: 180, label: '180° (Mitad)' },
-                  { deg: 270, label: '270° (3/4)' },
-                  { deg: 360, label: '360° (Cerrado)' },
-                ].map(({ deg, label }) => {
-                  const active = Math.round(angleDeg) === deg;
-                  return (
-                    <button
-                      key={deg}
-                      type="button"
-                      onClick={() => handleSelectCutAngle(deg)}
-                      className={`min-h-[44px] md:min-h-[32px] py-2 md:py-1.5 px-2 rounded-lg md:rounded-md border text-[11px] font-mono font-semibold transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer ${
-                        active
-                          ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-blue-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             <div className={`${GLASS_INNER} space-y-1.5 p-3`}>
               <div className="flex justify-between text-xs">
                 <span className="font-semibold text-slate-800">
@@ -883,87 +748,7 @@ const ControlsPanel = memo(function ControlsPanel({
           </div>
         )}
 
-        {/* Revolution sweep (always accessible, touch-sized >= 44x44px en móvil) */}
-        <div className="pt-3 border-t border-slate-200/80 space-y-3">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-700">Barrido angular (giro)</span>
-            <span className="font-mono font-bold text-blue-700 text-sm tabular-nums">
-              {Math.round(angleDeg)}°
-            </span>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePlayPause}
-              className="sim-uiverse-btn sim-uiverse-btn--amber min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 font-bold flex items-center justify-center shrink-0"
-              title={isPlaying ? 'Pausar giro' : 'Reproducir giro'}
-            >
-              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
-            </button>
-            <button
-              type="button"
-              onClick={handleSetFullSolid}
-              className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 flex items-center justify-center shrink-0"
-              title="Sólido completo 360°"
-            >
-              <Box className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleResetAngle}
-              className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] p-2.5 md:p-2 flex items-center justify-center shrink-0"
-              title="Reiniciar a 0°"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-            <input
-              type="range"
-              min="0"
-              max="360"
-              step="1"
-              aria-label="Ángulo de revolución"
-              value={angleDeg}
-              onChange={handleAngleSliderChange}
-              className="flex-1 min-w-0 accent-blue-600 cursor-pointer"
-            />
-          </div>
-
-          {/* Revolución Angular (Disparador de Animación 3D) */}
-          <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl md:rounded-lg border border-slate-200">
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-slate-700 leading-tight">
-                Revolución Angular
-              </span>
-              <span className="text-[11px] text-slate-500 leading-tight">
-                Generación del sólido
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleStartRevolutionAnimation}
-              disabled={isAnimatingPreset}
-              className={`min-h-[44px] md:min-h-[34px] shrink-0 flex items-center gap-1.5 px-4 md:px-3 py-2 md:py-1.5 text-xs font-medium ${
-                isAnimatingPreset
-                  ? 'rounded-xl md:rounded-lg bg-amber-500 text-slate-950 cursor-not-allowed'
-                  : 'sim-uiverse-btn'
-              }`}
-            >
-              {isAnimatingPreset ? (
-                <>
-                  <span className="w-3.5 h-3.5 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
-                  <span>Animando...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Animar</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
       </div>
     </aside>
   );

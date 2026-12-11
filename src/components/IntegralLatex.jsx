@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import { Calculator, AlertTriangle, ChevronDown, Info } from 'lucide-react';
 import KatexBlock from './KatexBlock';
 import { GLASS, GLASS_INNER } from './GlassCard';
@@ -10,15 +10,6 @@ const COLOR = {
   amber: 'text-amber-900',
   slate: 'text-slate-800',
 };
-
-const DESKTOP_MEDIA_QUERY = '(min-width: 768px)';
-
-function getIsDesktopViewport() {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return true;
-  }
-  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
-}
 
 const AccordionStep = memo(function AccordionStep({
   index,
@@ -39,7 +30,7 @@ const AccordionStep = memo(function AccordionStep({
         type="button"
         onClick={handleClick}
         aria-expanded={isOpen}
-        className="w-full min-h-[44px] p-2.5 flex items-center justify-between gap-2 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
+        className="w-full min-h-[44px] md:min-h-9 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
       >
         <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 flex items-center gap-1.5 min-w-0">
           <span className="inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-bold bg-blue-600 text-white shrink-0">
@@ -79,40 +70,10 @@ const IntegralLatex = memo(function IntegralLatex({
 }) {
   const isWashers = steps.method === 'washers';
 
-  const [isDesktop, setIsDesktop] = useState(getIsDesktopViewport);
-  const [openSteps, setOpenSteps] = useState(() => ({ 0: true }));
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined;
-    }
-    const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
-    const onChange = (event) => {
-      setIsDesktop(event.matches);
-      setOpenSteps(
-        event.matches
-          ? { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true }
-          : { 0: true }
-      );
-    };
-
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', onChange);
-      return () => mql.removeEventListener('change', onChange);
-    }
-    mql.addListener(onChange);
-    return () => mql.removeListener(onChange);
+  const [openSteps, setOpenSteps] = useState({ 0: true });
+  const handleToggleStep = useCallback((index) => {
+    setOpenSteps((previous) => ({ ...previous, [index]: !previous[index] }));
   }, []);
-
-  const handleToggleStep = useCallback(
-    (index) => {
-      setOpenSteps((prev) => {
-        const current = index in prev ? prev[index] : isDesktop;
-        return { ...prev, [index]: !current };
-      });
-    },
-    [isDesktop]
-  );
 
   // Pasos analíticos 1-6 (dentro del acordeón)
   const derivationRows = useMemo(() => {
@@ -176,7 +137,7 @@ const IntegralLatex = memo(function IntegralLatex({
   return (
     <div
       translate="no"
-      className={`${GLASS} notranslate md:h-full md:overflow-y-auto md:overscroll-contain p-4 text-slate-800 space-y-3`}
+      className={`${GLASS} notranslate md:h-full md:overflow-y-auto md:overscroll-contain motion-safe:scroll-smooth p-3 text-slate-800 space-y-2`}
     >
       {/* Title */}
       <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2">
@@ -196,7 +157,7 @@ const IntegralLatex = memo(function IntegralLatex({
       {/* Acordeón de pasos 1-6 */}
       <div className="space-y-2">
         {derivationRows.map((row, i) => {
-          const stepOpen = i in openSteps ? Boolean(openSteps[i]) : isDesktop;
+          const stepOpen = Boolean(openSteps[i]);
           return (
             <AccordionStep
               key={row.title}

@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
-import { Pause, Play, SlidersHorizontal, ChevronUp, X } from 'lucide-react';
+import { SlidersHorizontal, ChevronUp, X } from 'lucide-react';
 
 /**
  * Contenedor móvil tipo Bottom Sheet colapsable con Framer Motion:
@@ -12,9 +12,6 @@ const MobileBottomSheet = memo(function MobileBottomSheet({
   isOpen,
   onOpenChange,
   expression,
-  angleDeg,
-  isPlaying,
-  onTogglePlay,
   children,
 }) {
   const dragControls = useDragControls();
@@ -80,15 +77,6 @@ const MobileBottomSheet = memo(function MobileBottomSheet({
         <div className="flex items-center justify-between gap-2 max-w-lg mx-auto">
           <button
             type="button"
-            onClick={onTogglePlay}
-            aria-label={isPlaying ? 'Pausar giro angular' : 'Reproducir giro angular'}
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 flex items-center justify-center shadow-sm shadow-amber-500/20 active:scale-[0.96] transition-transform cursor-pointer shrink-0"
-          >
-            {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 fill-current" />}
-          </button>
-
-          <button
-            type="button"
             onClick={handleOpen}
             className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between gap-2 text-left active:scale-[0.99] transition-transform cursor-pointer"
           >
@@ -96,8 +84,8 @@ const MobileBottomSheet = memo(function MobileBottomSheet({
               <span className="block text-[10px] font-semibold text-slate-500 leading-none mb-0.5">
                 f(x) = <span className="font-mono text-blue-700">{expression || '…'}</span>
               </span>
-              <span className="block text-xs font-bold text-slate-800 truncate tabular-nums">
-                Giro: {Math.round(angleDeg)}° · Ajustar parámetros
+              <span className="block text-xs font-bold text-slate-800 truncate">
+                Ajustar parámetros
               </span>
             </div>
             <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold shrink-0">

@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, Grid, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import {
@@ -17,7 +17,7 @@ import {
   createSweepCapGeometry,
 } from '../math/geometryGenerator';
 import InstancedSlices from './InstancedSlices';
-import { Rotate3D, Compass, Camera, AlertTriangle } from 'lucide-react';
+import { Rotate3D, Compass, Camera, AlertTriangle, Play, Pause } from 'lucide-react';
 import { GLASS } from './GlassCard';
 import { detectSoftwareWebGL, useViewportMetrics } from '../hooks/useViewport';
 
@@ -38,13 +38,6 @@ const DEFAULT_CAMERA_CONFIG = {
   zoom: DEFAULT_CAMERA_ZOOM,
 };
 
-const ANIM_CAMERA_2D_POSITION = new THREE.Vector3(0, 0, 10);
-const ANIM_CAMERA_3D_POSITION = new THREE.Vector3(...DEFAULT_CAMERA_POSITION);
-const ANIM_CAMERA_TARGET = new THREE.Vector3(...DEFAULT_CAMERA_TARGET);
-const ANIM_PHASE1_CAMERA_DURATION = 1.2;
-const ANIM_PHASE2_SWEEP_DURATION = 2.2;
-const ANIM_MIN_SAFE_ANGLE_RAD = 0.01;
-
 // Gestos táctiles nativos explícitos para OrbitControls:
 // 1 dedo rota, 2 dedos hacen pinch-to-zoom + paneo simultáneo
 const TOUCH_CONFIG = {
@@ -56,11 +49,6 @@ const CANVAS_RESIZE_CONFIG = {
   scroll: false,
   debounce: { scroll: 50, resize: 0 },
 };
-
-function easeInOutCubic(t) {
-  const c = Math.max(0, Math.min(1, t));
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
-}
 
 // 3 niveles de detalle geométrico (LOD) para mantener 60 FPS en desktop y móviles
 const LOD_HIGH = Object.freeze({
@@ -107,7 +95,6 @@ const RevolutionSolid = memo(function RevolutionSolid({
   angleRad,
   wireframe,
   opacity,
-  ghost,
   lightweight,
   xSegments = LOD_HIGH.solidXSegments,
   thetaSegments = LOD_HIGH.solidThetaSegments,
@@ -134,8 +121,7 @@ const RevolutionSolid = memo(function RevolutionSolid({
   }, [sweep, sweepCaps, angleRad, invalidate]);
 
   const Material = lightweight ? 'meshLambertMaterial' : 'meshPhysicalMaterial';
-  const alpha = ghost ? Math.min(opacity, 0.16) : opacity;
-  const transparent = alpha < 0.99;
+  const transparent = opacity < 0.99;
 
   useEffect(() => {
     const mat = solidMaterialRef.current;
@@ -152,7 +138,7 @@ const RevolutionSolid = memo(function RevolutionSolid({
             ref={solidMaterialRef}
             color={COLORS.solid}
             {...(lightweight ? { forceSinglePass: true } : { roughness: 0.3, metalness: 0.1, clearcoat: 0.3 })}
-            opacity={alpha}
+            opacity={opacity}
             transparent={transparent}
             depthWrite={!transparent}
             wireframe={wireframe}
@@ -166,7 +152,7 @@ const RevolutionSolid = memo(function RevolutionSolid({
             forceSinglePass
             color={COLORS.cap}
             roughness={0.45}
-            opacity={Math.min(1, alpha + 0.1)}
+            opacity={Math.min(1, opacity + 0.1)}
             transparent
             depthWrite={false}
             wireframe={wireframe}
@@ -470,187 +456,6 @@ const CameraRig = memo(function CameraRig({
   return null;
 });
 
-/**
- * Orquestador de la animación guiada 2D -> 3D + barrido angular 0° -> 360° en dos fases.
- */
-const RevolutionAnimator = memo(function RevolutionAnimator({
-  isAnimatingPreset = false,
-  animationTrigger = 0,
-  endRevolutionAnimation,
-  controlsRef,
-  cameraStateRef,
-  isRestoringRef,
-  cancelResetFnRef,
-  canRender = true,
-  onSequenceActiveChange,
-  onAnimatedAngleChange,
-  onStopPlaying,
-}) {
-  const getThree = useThree((state) => state.get);
-  const invalidate = useThree((state) => state.invalidate);
-
-  const animRef = useRef({
-    active: false,
-    elapsed: 0,
-    firstFrameRendered: false,
-    phase2Started: false,
-    lastTickMs: 0,
-    lastTrigger: 0,
-  });
-
-  const applyCameraPose = useCallback(
-    (posVec, targetVec, { enableControls, updateStateRef = false } = {}) => {
-      const { camera } = getThree();
-      const controls = controlsRef.current;
-      if (!camera) return;
-
-      isRestoringRef.current = true;
-      camera.position.copy(posVec);
-      camera.up.set(0, 1, 0);
-      camera.zoom = DEFAULT_CAMERA_ZOOM;
-      camera.updateProjectionMatrix();
-      camera.lookAt(targetVec);
-
-      if (controls) {
-        const prevDamping = controls.enableDamping;
-        controls.enableDamping = false;
-        controls.target.copy(targetVec);
-        controls.update();
-        controls.enableDamping = prevDamping;
-        if (typeof enableControls === 'boolean') {
-          controls.enabled = enableControls;
-        }
-      }
-      isRestoringRef.current = false;
-
-      if (updateStateRef && cameraStateRef) {
-        cameraStateRef.current = {
-          position: [posVec.x, posVec.y, posVec.z],
-          target: [targetVec.x, targetVec.y, targetVec.z],
-          zoom: DEFAULT_CAMERA_ZOOM,
-        };
-      }
-    },
-    [getThree, controlsRef, cameraStateRef, isRestoringRef]
-  );
-
-  useEffect(() => {
-    if (!isAnimatingPreset) {
-      if (animRef.current.active) {
-        animRef.current.active = false;
-        if (controlsRef.current) {
-          controlsRef.current.enabled = Boolean(canRender);
-        }
-        onSequenceActiveChange?.(false);
-        onAnimatedAngleChange?.(null);
-      }
-      return;
-    }
-
-    if (animationTrigger <= 0 || animationTrigger === animRef.current.lastTrigger) {
-      return;
-    }
-
-    animRef.current = {
-      active: true,
-      elapsed: 0,
-      firstFrameRendered: false,
-      phase2Started: false,
-      lastTickMs: 0,
-      lastTrigger: animationTrigger,
-    };
-
-    cancelResetFnRef?.current?.();
-    onStopPlaying?.();
-    onSequenceActiveChange?.(true);
-    onAnimatedAngleChange?.(0);
-    applyCameraPose(ANIM_CAMERA_2D_POSITION, ANIM_CAMERA_TARGET, {
-      enableControls: false,
-      updateStateRef: true,
-    });
-
-    if (canRender) {
-      invalidate();
-    }
-  }, [
-    isAnimatingPreset,
-    animationTrigger,
-    canRender,
-    controlsRef,
-    cancelResetFnRef,
-    onStopPlaying,
-    onSequenceActiveChange,
-    onAnimatedAngleChange,
-    applyCameraPose,
-    invalidate,
-  ]);
-
-  useFrame((state) => {
-    const anim = animRef.current;
-    if (!anim.active || !isAnimatingPreset) return;
-
-    const { camera } = state;
-    const controls = controlsRef.current;
-
-    if (!anim.firstFrameRendered) {
-      anim.firstFrameRendered = true;
-      anim.lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      applyCameraPose(ANIM_CAMERA_2D_POSITION, ANIM_CAMERA_TARGET, {
-        enableControls: false,
-      });
-      return;
-    }
-
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const dt = Math.min(Math.max((now - anim.lastTickMs) / 1000, 0), 0.2);
-    anim.lastTickMs = now;
-    anim.elapsed += dt;
-
-    if (anim.elapsed < ANIM_PHASE1_CAMERA_DURATION) {
-      const t1 = easeInOutCubic(anim.elapsed / ANIM_PHASE1_CAMERA_DURATION);
-      isRestoringRef.current = true;
-      camera.position.lerpVectors(ANIM_CAMERA_2D_POSITION, ANIM_CAMERA_3D_POSITION, t1);
-      camera.lookAt(ANIM_CAMERA_TARGET);
-      if (controls) {
-        controls.target.copy(ANIM_CAMERA_TARGET);
-        controls.enabled = false;
-      }
-      isRestoringRef.current = false;
-      return;
-    }
-
-    if (!anim.phase2Started) {
-      anim.phase2Started = true;
-      applyCameraPose(ANIM_CAMERA_3D_POSITION, ANIM_CAMERA_TARGET, {
-        enableControls: false,
-      });
-    }
-
-    const sweepElapsed = anim.elapsed - ANIM_PHASE1_CAMERA_DURATION;
-    const rawT2 = Math.min(1, sweepElapsed / ANIM_PHASE2_SWEEP_DURATION);
-
-    if (rawT2 < 1) {
-      const nextAngleDeg = easeInOutCubic(rawT2) * 360;
-      onAnimatedAngleChange?.(nextAngleDeg);
-      return;
-    }
-
-    anim.active = false;
-    applyCameraPose(ANIM_CAMERA_3D_POSITION, ANIM_CAMERA_TARGET, {
-      enableControls: Boolean(canRender),
-      updateStateRef: true,
-    });
-    onAnimatedAngleChange?.(360, { commitOnly: true });
-    onSequenceActiveChange?.(false);
-    endRevolutionAnimation?.();
-    invalidate();
-  });
-
-  return null;
-});
-
-const DEFAULT_ELEMENT_3D = { xc: 0, xSample: 0, dx: 0.1, index: 0 };
-
 const Scene = memo(function Scene({
   f,
   g,
@@ -659,7 +464,7 @@ const Scene = memo(function Scene({
   axis = 'x',
   axisOffset = 0,
   angleDeg = 360,
-  slicesCount = 20,
+  slicesCount = 10,
   element = DEFAULT_ELEMENT_3D,
   showElement = true,
   showRiemann = false,
@@ -670,15 +475,11 @@ const Scene = memo(function Scene({
   opacity = 0.55,
   canRender = true,
   lodTier = 'high',
-  enforceMinSafeAngle = false,
 }) {
   const invalidate = useThree((state) => state.invalidate);
   const resolvedMode = sampleMode ?? riemannMode ?? 'left';
   const safeElement = element ?? DEFAULT_ELEMENT_3D;
-  const rawAngleRad = (angleDeg * Math.PI) / 180;
-  const angleRad = enforceMinSafeAngle
-    ? Math.max(ANIM_MIN_SAFE_ANGLE_RAD, rawAngleRad)
-    : rawAngleRad;
+  const angleRad = (angleDeg * Math.PI) / 180;
   const lod =
     lodTier === 'draft' ? LOD_DRAFT : lodTier === 'mobile' ? LOD_MOBILE : LOD_HIGH;
   const bounds = useMemo(
@@ -743,22 +544,23 @@ const Scene = memo(function Scene({
       />
 
       <group position={position} scale={scale}>
-        <RevolutionSolid
-          f={f}
-          g={g}
-          a={a}
-          b={b}
-          axis={axis}
-          axisOffset={axisOffset}
-          angleRad={angleRad}
-          wireframe={wireframe}
-          opacity={opacity}
-          ghost={showRiemann}
-          lightweight={lodTier !== 'high'}
-          xSegments={lod.solidXSegments}
-          thetaSegments={lod.solidThetaSegments}
-          capsXSegments={lod.capsXSegments}
-        />
+        {!showRiemann && (
+          <RevolutionSolid
+            f={f}
+            g={g}
+            a={a}
+            b={b}
+            axis={axis}
+            axisOffset={axisOffset}
+            angleRad={angleRad}
+            wireframe={wireframe}
+            opacity={opacity}
+            lightweight={lodTier !== 'high'}
+            xSegments={lod.solidXSegments}
+            thetaSegments={lod.solidThetaSegments}
+            capsXSegments={lod.capsXSegments}
+          />
+        )}
 
         {showRiemann && (
           <InstancedSlices
@@ -766,13 +568,13 @@ const Scene = memo(function Scene({
             axis={axis}
             axisOffset={axisOffset}
             angleRad={angleRad}
-            selectedIndex={safeElement.index}
+            selectedIndex={showElement ? safeElement.index : undefined}
             wireframe={wireframe}
             thetaSegments={lod.slicesThetaSegments}
           />
         )}
 
-        {(showElement || showRiemann) && (
+        {showElement && (
           <DifferentialElement
             f={f}
             g={g}
@@ -803,10 +605,8 @@ const Canvas3D = memo(function Canvas3D({
   angleDeg = 360,
   setAngleDeg,
   setIsPlaying,
-  isAnimatingPreset = false,
-  animationTrigger = 0,
-  endRevolutionAnimation,
-  slicesCount = 20,
+  isPlaying = false,
+  slicesCount = 10,
   element = DEFAULT_ELEMENT_3D,
   showElement = true,
   showRiemann = false,
@@ -825,10 +625,8 @@ const Canvas3D = memo(function Canvas3D({
   const smoothResetFnRef = useRef(null);
   const cancelResetFnRef = useRef(null);
   const isRestoringRef = useRef(false);
-  const lastParentAngleSyncRef = useRef(0);
-  const [isSequenceActive, setIsSequenceActive] = useState(false);
   const [isTouchingCanvas, setIsTouchingCanvas] = useState(false);
-  const [localAngleDeg, setLocalAngleDeg] = useState(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
   const [isDocVisible, setIsDocVisible] = useState(() =>
@@ -854,10 +652,10 @@ const Canvas3D = memo(function Canvas3D({
   const maxDpr = useMemo(() => {
     if (isSoftwareGl) return 1;
     if (isMobile) {
-      return isTouchingCanvas || isSequenceActive ? 1 : Math.max(1, Math.min(deviceDpr, 1.5));
+      return isTouchingCanvas || isPlaying ? 1 : Math.max(1, Math.min(deviceDpr, 1.5));
     }
     return Math.max(1, Math.min(deviceDpr, 2));
-  }, [isSoftwareGl, isMobile, isTouchingCanvas, isSequenceActive, deviceDpr]);
+  }, [isSoftwareGl, isMobile, isTouchingCanvas, isPlaying, deviceDpr]);
 
 
 
@@ -873,15 +671,14 @@ const Canvas3D = memo(function Canvas3D({
 
   const canRender = Boolean(isVisible && isDocVisible && !contextLost);
   const canRenderRef = useRef(canRender);
-  const effectiveAngleDeg = localAngleDeg ?? angleDeg;
 
   // Selección inteligente de LOD: draft durante arrastres/animaciones, mobile en smartphones, high en desktop
   const lodTier = useMemo(() => {
-    if (isDraftLod || isSequenceActive) return 'draft';
+    if (isDraftLod || isPlaying || isScrubbing) return 'draft';
     if (isSoftwareGl) return 'draft';
     if (isMobile) return 'mobile';
     return 'high';
-  }, [isDraftLod, isSequenceActive, isMobile, isSoftwareGl]);
+  }, [isDraftLod, isPlaying, isScrubbing, isMobile, isSoftwareGl]);
 
   useEffect(() => {
     canRenderRef.current = canRender;
@@ -889,33 +686,6 @@ const Canvas3D = memo(function Canvas3D({
       r3fRef.current?.invalidate?.();
     }
   }, [canRender]);
-
-  const handleStopPlaying = useCallback(() => {
-    setIsPlaying?.(false);
-  }, [setIsPlaying]);
-
-  const handleAnimatedAngleChange = useCallback(
-    (deg, { commitOnly = false } = {}) => {
-      if (commitOnly) {
-        lastParentAngleSyncRef.current = 0;
-        setLocalAngleDeg(null);
-        if (typeof deg === 'number') {
-          setAngleDeg?.(deg);
-        }
-        return;
-      }
-
-      setLocalAngleDeg(deg);
-      if (typeof deg !== 'number') return;
-
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (deg <= 0.01 || now - lastParentAngleSyncRef.current >= 90) {
-        lastParentAngleSyncRef.current = now;
-        setAngleDeg?.(deg);
-      }
-    },
-    [setAngleDeg]
-  );
 
   const safeElement = element ?? DEFAULT_ELEMENT_3D;
   const elementLabel = axis === 'x' ? 'Arandela dx' : 'Capa cilíndrica dx';
@@ -945,9 +715,8 @@ const Canvas3D = memo(function Canvas3D({
   }, []);
 
   const handleResetCamera = useCallback(() => {
-    if (isSequenceActive) return;
     smoothResetFnRef.current?.();
-  }, [isSequenceActive]);
+  }, []);
 
   const handleControlsStart = useCallback(() => {
     cancelResetFnRef.current?.();
@@ -1026,18 +795,39 @@ const Canvas3D = memo(function Canvas3D({
 
   return (
     <div
-      className={`${GLASS} relative w-full h-full overflow-hidden touch-none select-none overscroll-contain`}
-      style={{ touchAction: 'none' }}
+      className={`${GLASS} relative flex w-full h-full min-h-0 flex-col overflow-hidden select-none overscroll-contain`}
     >
-      {/* 3D Header Badge */}
-      <div className="absolute top-2.5 left-2.5 sm:left-3 z-10 flex items-center gap-2 pointer-events-none">
+      <header className="z-10 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200/80 bg-white/95 px-2.5 py-1.5">
         <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 shadow-sm flex items-center gap-1.5">
           <Rotate3D className="w-3.5 h-3.5 text-blue-600" /> Visor WebGL 3D
         </span>
-      </div>
-
-      {/* Top-right Action Buttons (>= 44x44px en móvil para ergonomía táctil) */}
-      <div className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-10 flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-36 items-center gap-2">
+          <button type="button"
+            aria-label={isPlaying ? 'Pausar giro angular' : 'Reproducir giro angular'}
+            title={isPlaying ? 'Pausar giro angular' : 'Reproducir giro angular'}
+            onClick={() => {
+              if (!isPlaying && angleDeg >= 360) setAngleDeg(0);
+              setIsPlaying(!isPlaying);
+            }}
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg bg-amber-400 text-slate-900 hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-blue-500 md:size-8">
+            {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+          </button>
+          <input aria-label="Ángulo de revolución" type="range" min="0" max="360" step="1"
+            value={angleDeg} className="w-full min-w-0 cursor-pointer accent-blue-600"
+            onPointerDown={() => setIsScrubbing(true)}
+            onPointerUp={() => setIsScrubbing(false)}
+            onPointerCancel={() => setIsScrubbing(false)}
+            onLostPointerCapture={() => setIsScrubbing(false)}
+            onBlur={() => setIsScrubbing(false)}
+            onChange={(event) => {
+              setIsPlaying(false);
+              setAngleDeg(event.currentTarget.valueAsNumber);
+            }} />
+          <output className="w-9 shrink-0 text-right text-xs font-semibold tabular-nums text-blue-800">
+            {Math.round(angleDeg)}°
+          </output>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={handleExportPng}
@@ -1058,18 +848,20 @@ const Canvas3D = memo(function Canvas3D({
           <Compass className="w-4 h-4 md:w-3.5 md:h-3.5 text-blue-600" />
           <span className="text-[11px] font-medium hidden sm:inline">Centrar</span>
         </button>
-      </div>
+        </div>
+      </header>
 
       {/* Legend + Touch gesture hint on mobile */}
       <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:left-3 z-10 flex flex-wrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 pointer-events-none text-[10px] font-medium text-slate-700 px-2.5 py-1.5 rounded-lg bg-white/90 border border-slate-200/80 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1">
-            <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: COLORS.solid }} /> Sólido
+            <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: showRiemann ? COLORS.slice : COLORS.solid }} />
+            {showRiemann ? 'Rebanadas de Riemann' : 'Sólido'}
           </span>
           <span className="flex items-center gap-1">
             <i className="inline-block w-2.5 h-0.5" style={{ background: COLORS.axis }} /> Eje
           </span>
-          {(showElement || showRiemann) && (
+          {showElement && (
             <span className="flex items-center gap-1 tabular-nums">
               <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: COLORS.element }} />
               {elementLabel} · x = {Number(safeElement.xSample ?? safeElement.xc ?? 0).toFixed(2)}
@@ -1090,84 +882,72 @@ const Canvas3D = memo(function Canvas3D({
         </div>
       )}
 
-      <Canvas
-        frameloop={canRender ? (isSequenceActive ? 'always' : 'demand') : 'never'}
-        dpr={maxDpr}
-        camera={DEFAULT_CAMERA_CONFIG}
-        gl={glConfig}
-        resize={CANVAS_RESIZE_CONFIG}
-        style={{ touchAction: 'none' }}
-        onCreated={handleCreated}
-      >
-        <CanvasViewportSync
-          isMobile={isMobile}
-          isPortrait={isPortrait}
-          canRender={canRender}
-        />
-        <OrbitControls
-          ref={controlsRef}
-          makeDefault
-          enabled={canRender && !isSequenceActive}
-          enableDamping={!isSoftwareGl}
-          dampingFactor={isMobile ? 0.08 : 0.06}
-          enableRotate={true}
-          enableZoom={true}
-          enablePan={true}
-          screenSpacePanning={true}
-          touches={TOUCH_CONFIG}
-          rotateSpeed={isMobile ? 0.72 : 1}
-          zoomSpeed={isMobile ? 0.85 : 1}
-          panSpeed={isMobile ? 0.8 : 1}
-          minDistance={1.5}
-          maxDistance={40}
-          onStart={handleControlsStart}
-          onEnd={handleControlsEnd}
-          onChange={handleControlsChange}
-        />
-        <CameraRig
-          controlsRef={controlsRef}
-          cameraStateRef={cameraStateRef}
-          cameraResetNonce={cameraResetNonce}
-          canRender={canRender}
-          smoothResetFnRef={smoothResetFnRef}
-          cancelResetFnRef={cancelResetFnRef}
-          isRestoringRef={isRestoringRef}
-        />
-        <RevolutionAnimator
-          isAnimatingPreset={isAnimatingPreset}
-          animationTrigger={animationTrigger}
-          endRevolutionAnimation={endRevolutionAnimation}
-          controlsRef={controlsRef}
-          cameraStateRef={cameraStateRef}
-          isRestoringRef={isRestoringRef}
-          cancelResetFnRef={cancelResetFnRef}
-          canRender={canRender}
-          onSequenceActiveChange={setIsSequenceActive}
-          onAnimatedAngleChange={handleAnimatedAngleChange}
-          onStopPlaying={handleStopPlaying}
-        />
-        <Scene
-          f={f}
-          g={g}
-          a={a}
-          b={b}
-          axis={axis}
-          axisOffset={axisOffset}
-          angleDeg={effectiveAngleDeg}
-          slicesCount={slicesCount}
-          element={safeElement}
-          showElement={showElement}
-          showRiemann={showRiemann}
-          riemannMode={riemannMode}
-          riemannSlices={riemannSlices}
-          sampleMode={sampleMode}
-          wireframe={wireframe}
-          opacity={opacity}
-          canRender={canRender}
-          lodTier={lodTier}
-          enforceMinSafeAngle={isSequenceActive}
-        />
-      </Canvas>
+      <div className="relative min-h-0 w-full flex-1">
+        <Canvas
+          frameloop={canRender ? 'demand' : 'never'}
+          dpr={maxDpr}
+          camera={DEFAULT_CAMERA_CONFIG}
+          gl={glConfig}
+          resize={CANVAS_RESIZE_CONFIG}
+          style={{ touchAction: 'none' }}
+          onCreated={handleCreated}
+        >
+          <CanvasViewportSync
+            isMobile={isMobile}
+            isPortrait={isPortrait}
+            canRender={canRender}
+          />
+          <OrbitControls
+            ref={controlsRef}
+            makeDefault
+            enabled={canRender}
+            enableDamping={!isSoftwareGl}
+            dampingFactor={isMobile ? 0.08 : 0.06}
+            enableRotate={true}
+            enableZoom={true}
+            enablePan={true}
+            screenSpacePanning={true}
+            touches={TOUCH_CONFIG}
+            rotateSpeed={isMobile ? 0.72 : 1}
+            zoomSpeed={isMobile ? 0.85 : 1}
+            panSpeed={isMobile ? 0.8 : 1}
+            minDistance={1.5}
+            maxDistance={40}
+            onStart={handleControlsStart}
+            onEnd={handleControlsEnd}
+            onChange={handleControlsChange}
+          />
+          <CameraRig
+            controlsRef={controlsRef}
+            cameraStateRef={cameraStateRef}
+            cameraResetNonce={cameraResetNonce}
+            canRender={canRender}
+            smoothResetFnRef={smoothResetFnRef}
+            cancelResetFnRef={cancelResetFnRef}
+            isRestoringRef={isRestoringRef}
+          />
+          <Scene
+            f={f}
+            g={g}
+            a={a}
+            b={b}
+            axis={axis}
+            axisOffset={axisOffset}
+            angleDeg={angleDeg}
+            slicesCount={slicesCount}
+            element={safeElement}
+            showElement={showElement}
+            showRiemann={showRiemann}
+            riemannMode={riemannMode}
+            riemannSlices={riemannSlices}
+            sampleMode={sampleMode}
+            wireframe={wireframe}
+            opacity={opacity}
+            canRender={canRender}
+            lodTier={lodTier}
+          />
+        </Canvas>
+      </div>
     </div>
   );
 });
