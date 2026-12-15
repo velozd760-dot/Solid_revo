@@ -32,6 +32,43 @@ function sanitizeLocalStorage() {
 
 sanitizeLocalStorage();
 
+const CHUNK_RELOAD_KEY = 'solid_revo_chunk_reload_once';
+
+function isDynamicImportError(error) {
+  const msg = String(error?.message || error || '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('error loading dynamically imported module')
+  );
+}
+
+function reloadOnceForStaleChunk() {
+  try {
+    if (window.sessionStorage?.getItem(CHUNK_RELOAD_KEY)) return false;
+    window.sessionStorage?.setItem(CHUNK_RELOAD_KEY, '1');
+  } catch {
+    // Continuar con recarga aunque sessionStorage esté restringido
+  }
+  window.location.reload();
+  return true;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    reloadOnceForStaleChunk();
+  });
+  // Limpiar bandera de recarga tras carga exitosa
+  window.addEventListener('load', () => {
+    try {
+      window.sessionStorage?.removeItem(CHUNK_RELOAD_KEY);
+    } catch {
+      // Ignorar
+    }
+  });
+}
+
 /**
  * ErrorBoundary de nivel superior: captura errores de renderizado y ciclo de vida,
  * mostrando error.message, error.stack y un botón para "Reiniciar estado".
@@ -54,15 +91,23 @@ class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('[ErrorBoundary]', error, errorInfo);
+    if (isDynamicImportError(error) && reloadOnceForStaleChunk()) {
+      return;
+    }
     this.setState({ errorInfo });
   }
 
   handleReset() {
+    const wasChunkError = isDynamicImportError(this.state.error);
     try {
       window.localStorage?.clear();
       window.sessionStorage?.clear();
     } catch {
       // Ignorar si el almacenamiento está restringido
+    }
+    if (wasChunkError) {
+      window.location.reload();
+      return;
     }
     this.setState((prev) => ({
       hasError: false,
