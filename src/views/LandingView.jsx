@@ -1,4 +1,4 @@
-import { Maximize, Minimize, Route, Lightbulb, DraftingCompass, Medal, Volume2, VolumeX } from 'lucide-react';
+import { Route, Lightbulb, DraftingCompass, Medal } from 'lucide-react';
 import LandingScene from '../components/LandingScene';
 import './LandingView.css';
 
@@ -61,14 +61,9 @@ const stars = [
   { x: 73, y: 22, s: 2.3, d: 3.9, dl: -3.4 },
 ];
 
-export default function LandingView({ onNavigate, tabs, isFullscreen, onFullscreen, soundEnabled = true, onToggleSound }) {
-  const ScreenIcon = isFullscreen ? Minimize : Maximize;
-  const screenLabel = isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa';
-  const SoundIcon = soundEnabled ? Volume2 : VolumeX;
-  const soundLabel = soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos';
-
+export default function LandingView({ onNavigate, tabs }) {
   return (
-    <div className="landing relative isolate flex min-h-dvh w-full flex-col overflow-hidden select-none text-white lg:h-dvh">
+    <div className="landing relative isolate flex min-h-full w-full flex-col overflow-hidden select-none text-white lg:h-full">
       <div className="landing-grid" aria-hidden="true"/>
       <div className="landing-stars" aria-hidden="true">
         {stars.map((star, index) => (
@@ -85,30 +80,6 @@ export default function LandingView({ onNavigate, tabs, isFullscreen, onFullscre
             }}
           />
         ))}
-      </div>
-      <div className="fixed top-4 right-4 sm:top-5 sm:right-6 z-20 flex items-center gap-2">
-        {onToggleSound && (
-          <button
-            type="button"
-            data-sound="none"
-            className="landing-screen"
-            onClick={onToggleSound}
-            title={soundLabel}
-            aria-label={soundLabel}
-            aria-pressed={soundEnabled}
-          >
-            <SoundIcon size={18} className={soundEnabled ? '' : 'opacity-60'} />
-          </button>
-        )}
-        <button
-          type="button"
-          className="landing-screen"
-          onClick={onFullscreen}
-          title={screenLabel}
-          aria-label={screenLabel}
-        >
-          <ScreenIcon size={18}/>
-        </button>
       </div>
       <main className="landing-width relative grid flex-1 items-center gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(305px,29%)] lg:gap-10">
         <section>

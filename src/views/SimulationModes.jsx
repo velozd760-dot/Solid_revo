@@ -86,7 +86,7 @@ function Workspace({ mode, onChange }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-slate-50/50">
-      <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-b border-slate-200/80 bg-white/90 px-2 py-1 text-xs font-semibold text-slate-600 sm:px-4">
+      <header className="context-bar grid grid-cols-[auto_minmax(0,1fr)_auto] gap-1 sm:gap-3 xl:grid-cols-[1fr_auto_1fr]">
         <div className="flex items-center gap-3">
           <button type="button" aria-label="Volver a modos de simulación" onClick={() => onChange(null)}
             className="flex size-11 cursor-pointer items-center justify-center gap-1 rounded-lg hover:bg-blue-50 hover:text-blue-700 sm:h-8 sm:w-auto sm:px-2">
@@ -94,7 +94,7 @@ function Workspace({ mode, onChange }) {
           </button>
           <span className="hidden border-l border-slate-200 pl-4 text-sm font-bold text-slate-800 lg:inline">Simulador</span>
         </div>
-        <div role="group" aria-label="Modo de simulación" className="flex gap-0.5 rounded-full border border-slate-200 bg-slate-100/90 p-0.5 shadow-inner">
+        <div role="group" aria-label="Modo de simulación" className="context-tabs">
           {views.map(({ id, icon: Icon, title, short }) => (
             <button key={id} aria-label={title} aria-pressed={mode === id} onClick={() => select(id)}
               className="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-full border border-transparent px-2 text-[11px] transition-colors hover:bg-white aria-pressed:border-blue-200 aria-pressed:bg-[#eff6ff] aria-pressed:font-bold aria-pressed:text-[#0f35d6] aria-pressed:shadow-sm sm:gap-2 sm:px-4 sm:text-xs">

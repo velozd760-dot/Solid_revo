@@ -23,8 +23,7 @@ const modes = [
     color: 'bg-blue-600 text-white' },
 ];
 
-export default function ChallengesView({ onNavigate }) {
-  const [mode, setMode] = useState(null);
+export default function ChallengesView({ onNavigate, mode, setMode }) {
   const [attempt, setAttempt] = useState(0);
 
   const [step, setStep] = useState(0);
@@ -86,7 +85,7 @@ export default function ChallengesView({ onNavigate }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 border-b border-slate-200/80 bg-white px-2 py-1 text-xs font-semibold text-slate-600 sm:gap-3 sm:px-4 xl:grid-cols-[1fr_auto_1fr] xl:px-6">
+      <header className="context-bar grid grid-cols-[auto_minmax(0,1fr)_auto] gap-1 sm:gap-3 xl:grid-cols-[1fr_auto_1fr]">
         <div className="flex items-center gap-3">
           <button aria-label="Volver a Desafíos" onClick={() => openMode(null)}
             className="flex size-11 cursor-pointer items-center justify-center gap-1 rounded-lg hover:bg-blue-50 hover:text-blue-700 sm:h-8 sm:w-auto sm:px-2">
@@ -94,7 +93,7 @@ export default function ChallengesView({ onNavigate }) {
           </button>
           <span className="hidden border-l border-slate-200 pl-4 text-sm font-bold text-slate-800 lg:inline">Desafíos</span>
         </div>
-        <nav aria-label="Elegir desafío" className="mx-auto flex max-w-full min-w-0 gap-0.5 overflow-x-auto rounded-full border border-slate-200 bg-slate-100/90 p-0.5 shadow-inner [scrollbar-width:none]">
+        <nav aria-label="Elegir desafío" className="context-tabs">
           {modes.map(({ id, title, icon: Icon }, index) => (
             <button key={id} ref={mode === id ? selected : null} aria-label={title} title={title}
               aria-pressed={mode === id} onClick={() => openMode(id)}

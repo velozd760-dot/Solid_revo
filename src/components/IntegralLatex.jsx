@@ -1,5 +1,5 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Clipboard, Calculator, AlertTriangle, ChevronDown, Info } from 'lucide-react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
+import { Calculator, AlertTriangle, ChevronDown, Info } from 'lucide-react';
 import KatexBlock from './KatexBlock';
 import { GLASS, GLASS_INNER } from './GlassCard';
 
@@ -92,31 +92,6 @@ const IntegralLatex = memo(function IntegralLatex({
     return null;
   }, [steps.exact, steps.rationalHint]);
 
-  const [copyStatus, setCopyStatus] = useState('');
-  const procedure = [
-    steps.title,
-    ...derivationRows.map((row, i) => [i + 1 + '. ' + row.title, ...row.formulas].join('\n')),
-    ...(steps.notes || []),
-    warning,
-    exactResultRow?.tex,
-    'V ≈ ' + fullVolume.toFixed(4) + ' u³',
-  ].filter(Boolean).join('\n\n');
-
-  useEffect(() => {
-    if (copyStatus !== 'Copiado') return;
-    const timer = setTimeout(() => setCopyStatus(''), 1800);
-    return () => clearTimeout(timer);
-  }, [copyStatus]);
-
-  async function copyProcedure() {
-    try {
-      await navigator.clipboard.writeText(procedure);
-      setCopyStatus('Copiado');
-    } catch {
-      setCopyStatus('manual');
-    }
-  }
-
   return (
     <div
       translate="no"
@@ -160,8 +135,8 @@ const IntegralLatex = memo(function IntegralLatex({
         </div>
       ))}
 
-      <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
-        <h3 className="text-sm font-bold">{exactResultRow?.title ?? 'Resultado numérico'}</h3>
+      <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-center text-amber-950">
+        <h3 className="text-sm font-bold text-left">{exactResultRow?.title ?? 'Resultado numérico'}</h3>
         {exactResultRow && <KatexBlock tex={exactResultRow.tex} className="text-base text-amber-950" />}
         <p className="text-center text-sm tabular-nums" title="Volumen de la vuelta completa">
           <KatexBlock display={false} tex={'V\\approx ' + fullVolume.toFixed(4) + '\\,\\mathrm{u}^3'}/>
@@ -169,12 +144,6 @@ const IntegralLatex = memo(function IntegralLatex({
         {angleFraction < .999 && <p className="text-center text-xs text-blue-800">
           Volumen parcial · {currentVolume.toFixed(4)} u³ ({Math.round(angleFraction * 100)} %)
         </p>}
-        <button type="button" aria-label="Copiar procedimiento" onClick={copyProcedure}
-          className="mt-2 flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:border-amber-400">
-          <Clipboard size={14}/><span role="status">{copyStatus === 'Copiado' ? 'Copiado' : 'Copiar procedimiento'}</span>
-        </button>
-        {copyStatus === 'manual' && <textarea readOnly aria-label="Procedimiento para copiar"
-          onFocus={event => event.target.select()} className="w-full rounded-lg bg-white p-2 text-xs" value={procedure}/>}
       </div>
     </div>
   );

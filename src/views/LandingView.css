@@ -38,9 +38,7 @@
     transform: scale(1.25);
   }
 }
-.landing-screen, .landing-icon { display: grid; place-items: center; border-radius: .8rem; }
-.landing-screen { width: 42px; height: 42px; background: rgba(23, 37, 84, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); cursor: pointer; }
-.landing-screen:hover { background: rgba(255, 255, 255, 0.18); }
+.landing-icon { display: grid; place-items: center; border-radius: .8rem; }
 .landing-kicker {
   font-size: clamp(1.25rem, 2.2vw, 2.25rem);
   font-weight: 800;
@@ -92,7 +90,7 @@
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
-.landing-step:focus-visible, .landing-screen:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+.landing-step:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .landing-step i {
   position: absolute;
   right: 12px;

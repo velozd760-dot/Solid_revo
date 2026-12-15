@@ -23,31 +23,10 @@ export default function TheoryLayout({ onSimulate }: { onSimulate: () => void })
   }
 
   return (
-    <section className="mx-auto max-w-7xl w-full px-4 sm:px-6 pt-6 pb-8">
-      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="font-display font-extrabold uppercase">
-            <span className="block italic text-sm sm:text-base tracking-[0.06em] text-amber-500 leading-tight">
-              Teoría de
-            </span>
-            <span className="block not-italic text-2xl sm:text-[1.85rem] tracking-[-0.025em] text-[#0F35D6] leading-[1.08]">
-              Sólidos de Revolución
-            </span>
-          </h1>
-          <div
-            aria-hidden="true"
-            className="mt-1.5 h-[3px] w-20 rounded-full bg-gradient-to-r from-[#FACC15] via-blue-500 to-transparent"
-          />
-          <p className="mt-1.5 text-sm text-slate-600">
-            De la intuición geométrica 2D a la integral de volumen paso a paso.
-          </p>
-        </div>
-
-        <nav
-          ref={nav}
-          aria-label="Pasos de teoría"
-          className="bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-1.5 shrink-0"
-        >
+    <>
+      <header className="context-bar sticky top-0 z-20 flex items-center gap-3">
+        <h1 className="shrink-0 text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F35D6]">Teoría</h1>
+        <nav ref={nav} aria-label="Pasos de teoría" className="context-tabs">
           {steps.map(([title], i) => {
             const isActive = step === i;
             return (
@@ -76,6 +55,7 @@ export default function TheoryLayout({ onSimulate }: { onSimulate: () => void })
         </nav>
       </header>
 
+      <section className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6">
       <Stage />
 
       <footer className="mt-5 flex items-center justify-between gap-3 text-xs font-semibold sm:text-sm">
@@ -99,6 +79,7 @@ export default function TheoryLayout({ onSimulate }: { onSimulate: () => void })
           {step === 3 ? 'Probar en el Simulador →' : 'Siguiente paso →'}
         </button>
       </footer>
-    </section>
+      </section>
+    </>
   );
 }

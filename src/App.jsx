@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
-  BookOpen,
+  BookOpen, ChevronDown, Menu, X,
   Box,
   Home,
   Maximize,
@@ -48,16 +47,33 @@ const NAV_TABS = [
   },
 ];
 
-const pageVariants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.26, ease: [0.16, 1, 0.3, 1] } },
-  exit: { opacity: 0, y: -8, transition: { duration: 0.16, ease: 'easeIn' } },
-};
+const links = [{ id:'landing', label:'Inicio', icon:Home }, ...NAV_TABS];
+const utility = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/10 text-white/90 transition-colors hover:bg-white/20 hover:text-white';
 
 export default function App() {
   // Navegación: 'landing' (Hero Zero-Scroll con Teoría destacado) | 'theory' | 'simulator' | 'challenges'
   const [activeTab, setActiveTab] = useState('landing');
-  // Contador de sesión del Simulador: garantiza remontaje limpio desde DEFAULT_SIMULATOR_STATE al volver a entrar
+  const [challengeMode, setChallengeMode] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const menu = React.useRef(null);
+  useEffect(() => {
+    if (!expanded) return;
+    function dismiss(event) {
+      if (event.type === 'keydown' && event.key !== 'Escape') return;
+      if (event.key === 'Escape') {
+        setExpanded(false);
+        menu.current?.focus();
+      } else if (!event.target.closest('#primary-nav, #menu-trigger')) setExpanded(false);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, [expanded]);
   const [simulationMode, setSimulationMode] = useState(null);
   // Estado global de Pantalla Completa sincronizado con la Fullscreen API nativa
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -92,177 +108,60 @@ export default function App() {
     }
   }, []);
 
-  const handleNavigate = useCallback(
-    (tab) => {
-      if (tab === 'simulator') setSimulationMode(null);
-      if (tab === activeTab) return;
-      setActiveTab(tab);
-    },
-    [activeTab]
-  );
-
-  // Cuando el usuario está en el Inicio (LandingView), se muestra únicamente el Hero
-  if (activeTab === 'landing') {
-    return (
-      <div translate="no" className="notranslate w-full min-h-[100dvh] lg:h-screen overflow-y-auto lg:overflow-hidden font-sans">
-        <LandingView
-          onNavigate={handleNavigate}
-          tabs={NAV_TABS}
-          isFullscreen={isFullscreen}
-          onFullscreen={toggleFullscreen}
-          soundEnabled={soundEnabled}
-          onToggleSound={toggleSound}
-        />
-      </div>
-    );
+  function handleNavigate(tab) {
+    setExpanded(false);
+    if (tab === activeTab) return;
+    setChallengeMode(null);
+    setSimulationMode(null);
+    setActiveTab(tab);
   }
 
   const isSimulator = activeTab === 'simulator';
-  const isChallenges = activeTab === 'challenges';
-
+  const nested = isSimulator ? simulationMode : activeTab === 'challenges' ? challengeMode : false;
+  const soundLabel = soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos';
+  const screenLabel = isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa';
 
   return (
-    <div
-      translate="no"
-      data-simulator={isSimulator || undefined}
-      className="notranslate w-full min-h-[100dvh] md:h-screen flex flex-col overflow-x-clip md:overflow-hidden text-slate-800 font-sans relative"
-    >
-      {/* Fondo claro interactivo en la zona de contenido */}
-      <MathBackground staticBackdrop={isSimulator} />
-
-      {/* =====================================================================
-          HEADER FIJO Y COMPACTO (60px móvil / 76px escritorio)
-         ===================================================================== */}
-      <header className="sticky top-0 lg:static flex-none z-50 h-[60px] lg:h-[76px] w-full bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 px-2 sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-4 border-b border-blue-500/40 shadow-md">
-        {/* Identidad de marca y retorno al Hero de Inicio */}
-        <div className="hidden min-w-0 flex-1 items-center gap-2 min-[440px]:flex sm:gap-3">
-          <button
-            type="button"
-            onClick={() => handleNavigate('landing')}
-            title="Volver a la portada de Inicio"
-            aria-label="Volver a la portada de Inicio"
-            className="min-h-[44px] min-w-[44px] max-w-full flex items-center justify-center sm:justify-start gap-2 sm:gap-3.5 text-left group cursor-pointer focus:outline-none min-w-0"
-          >
-            <img
-              src="/icon.svg"
-              alt="Logo Solid Revo"
-              className="w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 object-contain filter drop-shadow-md transition-transform duration-200 group-hover:scale-105 shrink-0"
-            />
-            <div className="min-w-0 hidden sm:block">
-              <span className="hidden lg:block text-[10px] font-extrabold uppercase tracking-widest text-amber-400 leading-none mb-1">
-                SIMULADOR DE
-              </span>
-              <span className="block text-sm lg:text-lg font-black uppercase text-white tracking-tight leading-none truncate">
-                SÓLIDOS DE REVOLUCIÓN
-              </span>
-            </div>
-          </button>
-        </div>
-
-        {/* Barra de Navegación Compacta (>= 44x44px táctil) + Pantalla Completa */}
-        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-          <nav
-            aria-label="Navegación principal"
-            role="tablist"
-            className="bg-blue-950/35 backdrop-blur-md border border-white/25 p-0.5 sm:p-1 rounded-full inline-flex items-center gap-0.5 sm:gap-1.5 shadow-inner shrink-0 max-[359px]:[&>button]:min-w-9"
-          >
-            <button
-              type="button"
-              onClick={() => handleNavigate('landing')}
-              className="min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-0 text-white/90 hover:text-white hover:bg-white/15 px-2 sm:px-3.5 py-1.5 rounded-full transition-all duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm font-medium"
-              title="Ir al Inicio"
-              aria-label="Ir al Inicio"
-            >
-              <Home className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="hidden lg:inline">Inicio</span>
-            </button>
-
-            {NAV_TABS.map(({ id, label, icon: Icon }) => {
-              const isActive = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={label}
-                  onClick={() => handleNavigate(id)}
-                  className={
-                    isActive
-                      ? 'min-h-[44px] md:min-h-[38px] bg-amber-400 text-slate-900 font-bold shadow-md shadow-amber-500/30 rounded-full px-3 sm:px-5 py-1.5 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer transition-all duration-150 active:scale-[0.97] transform-gpu text-xs sm:text-sm whitespace-nowrap'
-                      : 'min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-0 text-white/90 hover:text-white hover:bg-white/15 px-2 sm:px-5 py-1.5 rounded-full transition-all duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer font-medium text-xs sm:text-sm whitespace-nowrap'
-                  }
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className={isActive ? 'hidden min-[440px]:inline' : 'hidden sm:inline'}>{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {(activeTab === 'theory' || isSimulator || isChallenges) && (
-            <>
-              <button
-                type="button"
-                data-sound="none"
-                onClick={toggleSound}
-                title={soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos'}
-                aria-label={soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos'}
-                aria-pressed={soundEnabled}
-                className="min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] p-2 sm:p-2.5 rounded-full bg-blue-950/35 hover:bg-white/10 border border-white/25 text-white transition-colors duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center cursor-pointer shadow-inner shrink-0"
-              >
-                {soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-white" />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-white/60" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                title={isFullscreen ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'}
-                aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                aria-pressed={isFullscreen}
-                className="min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] p-2 sm:p-2.5 rounded-full bg-blue-950/35 hover:bg-white/10 border border-white/25 text-white transition-colors duration-150 active:scale-[0.97] transform-gpu flex items-center justify-center cursor-pointer shadow-inner shrink-0"
-              >
-                {isFullscreen ? (
-                  <Minimize className="w-4 h-4 text-amber-300" />
-                ) : (
-                  <Maximize className="w-4 h-4 text-white" />
-                )}
-              </button>
-            </>
-          )}
-        </div>
-      </header>
-
-      {/* =====================================================================
-          ZONA DE CONTENIDO PRINCIPAL
-         ===================================================================== */}
-      <section
-        className={`flex-1 min-h-0 w-full bg-blue-50/25 relative z-10 ${
-          isSimulator || activeTab === 'theory'
-            ? 'overflow-hidden'
-            : isChallenges
-              ? 'overflow-y-auto lg:overflow-hidden'
-              : 'overflow-y-auto overflow-x-hidden py-5 sm:py-6 pb-16'
-        }`}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeTab}
-            variants={pageVariants}
-            initial={isSimulator ? false : 'initial'}
-            animate={isSimulator ? undefined : 'animate'}
-            exit={isSimulator ? undefined : 'exit'}
-            className={
-              isSimulator || activeTab === 'theory'
-                ? 'h-full w-full overflow-hidden'
-                : isChallenges
-                  ? 'min-h-full lg:h-full w-full overflow-visible lg:overflow-hidden'
-                  : 'max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-8'
-            }
-          >
+    <div translate="no" data-simulator={isSimulator || undefined}
+      className="notranslate relative flex h-dvh w-full flex-col overflow-hidden font-sans text-slate-800">
+      {activeTab !== 'landing' && <MathBackground staticBackdrop={isSimulator}/>}
+      {activeTab !== 'landing' && <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 border-b border-white/15 bg-gradient-to-r from-[#0B28A8] via-[#0F35D6] to-[#143CE0] px-2 text-white shadow-sm sm:px-4 lg:px-6">
+        <button aria-label="Volver a Inicio" onClick={()=>handleNavigate('landing')}
+          className="mr-auto flex min-w-0 cursor-pointer items-center gap-2 text-left">
+          <span className="shrink-0 rounded-xl bg-white/10 p-1 ring-1 ring-white/20 backdrop-blur-xs">
+            <img src="/icon.svg" alt="" className="size-8"/>
+          </span>
+          <span className="min-w-0 uppercase">
+            <span className="hidden text-[10px] font-bold leading-none tracking-[0.16em] text-[#FACC15] md:block">Simulador de</span>
+            <span className="mt-0.5 block text-sm max-[360px]:text-xs font-extrabold leading-tight tracking-tight md:text-base">Sólidos de revolución</span>
+          </span>
+        </button>
+        <button ref={menu} id="menu-trigger" aria-label="Menú principal" aria-expanded={expanded} aria-controls="primary-nav"
+          className={utility+' md:hidden'} onClick={()=>setExpanded(!expanded)}>
+          {expanded?<X size={18}/>:<Menu size={18}/>}
+        </button>
+        <nav id="primary-nav" aria-label="Navegación principal"
+          className={(expanded?'flex':'hidden')+' absolute right-2 top-full mt-1 w-56 flex-col gap-1 rounded-2xl border border-white/15 bg-[#0B28A8] p-1 shadow-lg backdrop-blur-md md:static md:mt-0 md:flex md:w-auto md:flex-row md:items-center md:rounded-full md:bg-white/10 md:shadow-none'}>
+          {links.map(({id,label,icon:Icon})=>{
+            const active = activeTab===id;
+            return <button key={id} aria-current={active?'page':undefined} onClick={()=>handleNavigate(id)}
+              className={'relative flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors duration-200 md:justify-center md:max-lg:px-1.5 '+(active?
+                'bg-[#FACC15] font-bold text-slate-950 shadow-[0_2px_9px_#FACC1538]':'font-medium text-white/85 hover:bg-white/10 hover:text-white')}>
+              <Icon size={16} className="md:max-lg:hidden"/>{label}
+              <ChevronDown aria-hidden size={12} className={'absolute right-3 md:static md:-mr-1.5 '+(active && nested ? '' : 'invisible')}/>
+            </button>;
+          })}
+        </nav>
+        <span className="mx-1 h-5 w-px shrink-0 bg-white/15"/>
+        <button className={utility} data-sound="none" onClick={toggleSound} title={soundLabel} aria-label={soundLabel} aria-pressed={soundEnabled}>
+          {soundEnabled?<Volume2 size={16}/>:<VolumeX size={16}/>}
+        </button>
+        <button className={utility} onClick={toggleFullscreen} title={screenLabel} aria-label={screenLabel} aria-pressed={isFullscreen}>
+          {isFullscreen?<Minimize size={16}/>:<Maximize size={16}/>}
+        </button>
+      </header>}
+      <section className="relative z-10 min-h-0 flex-1 overflow-y-auto bg-blue-50/25">
+        {activeTab==='landing' && <LandingView onNavigate={handleNavigate} tabs={NAV_TABS}/>}
             <React.Suspense fallback={<p role="status" className="p-4">Cargando vista…</p>}>
               {activeTab === 'theory' && <TheoryView onSimulate={() => {
                 handleNavigate('simulator');
@@ -271,13 +170,11 @@ export default function App() {
               {activeTab === 'simulator' && (
                 <SimulationModes mode={simulationMode} onChange={setSimulationMode}/>
               )}
-              {activeTab === 'challenges' && <ChallengesView onNavigate={tab => {
+              {activeTab === 'challenges' && <ChallengesView mode={challengeMode} setMode={setChallengeMode} onNavigate={tab => {
                 handleNavigate(tab);
                 if (tab === 'simulator') setSimulationMode('analytic');
               }} />}
             </React.Suspense>
-          </motion.div>
-        </AnimatePresence>
       </section>
     </div>
   );

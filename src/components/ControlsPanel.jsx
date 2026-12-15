@@ -329,7 +329,7 @@ const ControlsPanel = memo(function ControlsPanel({
                 </option>
                 {PRESETS.map((p) => (
                   <option key={p.label} value={p.label} className="bg-white text-slate-800">
-                    Ejemplos: {p.label}
+                    {p.label}
                   </option>
                 ))}
               </select>
