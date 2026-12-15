@@ -1,9 +1,9 @@
 import React, { memo, startTransition, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import {
-  RotateCcw,
+  Check,
   Sliders,
   Layers,
-  Sparkles,
+  Lightbulb,
   Eye,
   AlertCircle,
   TrendingDown,
@@ -13,8 +13,8 @@ import { GLASS, GLASS_INNER } from './GlassCard';
 import { DEFAULT_SIMULATOR_STATE } from '../hooks/useSimulator';
 
 const PRESETS = [
-  { label: 'Trompeta: √x', f: 'sqrt(x)', a: '0', b: '4', axis: 'x', offset: 0 },
-  { label: 'Paraboloide: x²', f: 'x^2', a: '0', b: '2', axis: 'x', offset: 0 },
+  { label: 'f(x) = √x, [0, 4]', f: 'sqrt(x)', a: '0', b: '4', axis: 'x', offset: 0 },
+  { label: 'f(x) = x², [0, 2]', f: 'x^2', a: '0', b: '2', axis: 'x', offset: 0 },
   { label: 'Esfera: √(4 − x²)', f: 'sqrt(4 - x^2)', a: '-2', b: '2', axis: 'x', offset: 0 },
   { label: 'Cono: 0.5x', f: '0.5*x', a: '0', b: '4', axis: 'x', offset: 0 },
   { label: 'Onda: cos(x) + 1.2  en [0, π]', f: 'cos(x) + 1.2', a: '0', b: 'pi', axis: 'x', offset: 0 },
@@ -40,9 +40,7 @@ const inputBad = 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/20';
 
 const Toggle = memo(function Toggle({ checked, onChange, title, subtitle }) {
   return (
-    <label
-      className={`${GLASS_INNER} min-h-[52px] flex items-center justify-between gap-3 p-3 cursor-pointer hover:border-blue-300 hover:bg-blue-50/30 transition`}
-    >
+    <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2">
       <div className="min-w-0">
         <span className="text-xs font-semibold text-slate-800 block">{title}</span>
         {subtitle && <span className="text-[11px] text-slate-500 block leading-snug">{subtitle}</span>}
@@ -52,8 +50,11 @@ const Toggle = memo(function Toggle({ checked, onChange, title, subtitle }) {
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          className="w-5 h-5 md:w-4 md:h-4 accent-blue-600 cursor-pointer shrink-0"
+          className="peer sr-only"
         />
+        <span aria-hidden="true" className="flex h-5 w-9 items-center rounded-full bg-slate-300 p-0.5 transition-colors peer-checked:bg-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-checked:[&>span]:translate-x-4">
+          <span className="size-4 rounded-full bg-white shadow-sm transition-transform"/>
+        </span>
       </span>
     </label>
   );
@@ -61,8 +62,8 @@ const Toggle = memo(function Toggle({ checked, onChange, title, subtitle }) {
 
 const Badge = memo(function Badge({ ok }) {
   return ok ? (
-    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">
-      válida
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+      <Check size={12}/> válida
     </span>
   ) : (
     <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200 font-mono">
@@ -96,10 +97,6 @@ const ControlsPanel = memo(function ControlsPanel({
   riemannStats = { vApprox: 0, vExact: 0, relErrorPct: 0, isLinearIntegrand: false },
   showElement = DEFAULT_SIMULATOR_STATE.showElement,
   setShowElement,
-  xi = DEFAULT_SIMULATOR_STATE.xi,
-  setXi,
-  rangeA = 0,
-  rangeB = 4,
   wireframe = DEFAULT_SIMULATOR_STATE.wireframe,
   setWireframe,
   opacity = DEFAULT_SIMULATOR_STATE.opacity,
@@ -108,10 +105,7 @@ const ControlsPanel = memo(function ControlsPanel({
   gStatus = { isValid: true, error: null },
   activeTab: activeTabProp,
   setActiveTab: setActiveTabProp,
-  preset: presetProp,
-  setPreset: setPresetProp,
   onAxisDragChange,
-  onResetDefaults,
   isBottomSheet = false,
 }) {
   const lastPulse = useRef(-Infinity);
@@ -124,7 +118,6 @@ const ControlsPanel = memo(function ControlsPanel({
     }
   };
   const [localTab, setLocalTab] = useState(DEFAULT_SIMULATOR_STATE.panelTab);
-  const [localPreset, setLocalPreset] = useState(DEFAULT_SIMULATOR_STATE.preset);
 
   const [isAxisPending, startAxisTransition] = useTransition();
   const [optimisticAxis, setOptimisticAxis] = useState(null);
@@ -142,8 +135,11 @@ const ControlsPanel = memo(function ControlsPanel({
 
   const activeTab = activeTabProp ?? localTab;
   const setActiveTab = setActiveTabProp ?? setLocalTab;
-  const preset = presetProp ?? localPreset;
-  const setPreset = setPresetProp ?? setLocalPreset;
+  const preset = PRESETS.find(p =>
+    p.f === expression && p.a === aStr && p.b === bStr &&
+    p.axis === displayedAxis && p.offset === displayedOffset &&
+    p.g === (useG ? gExpression : undefined)
+  )?.label ?? '';
 
   const reportAxisDrag = useCallback(
     (active) => {
@@ -256,15 +252,9 @@ const ControlsPanel = memo(function ControlsPanel({
     [reportAxisDrag, setAxisOffset, finalizeOffsetDrag]
   );
 
-  const handleResetDefaults = useCallback(() => {
-    cancelPendingAxisDrag();
-    onResetDefaults?.();
-  }, [cancelPendingAxisDrag, onResetDefaults]);
-
   const applyPreset = useCallback(
     (p) => {
       cancelPendingAxisDrag();
-      setPreset(p.label);
       setExpression(p.f);
       setUseG(Boolean(p.g));
       if (p.g) setGExpression(p.g);
@@ -273,7 +263,7 @@ const ControlsPanel = memo(function ControlsPanel({
       setAxis(p.axis);
       setAxisOffset(p.offset);
     },
-    [cancelPendingAxisDrag, setPreset, setExpression, setUseG, setGExpression, setAStr, setBStr, setAxis, setAxisOffset]
+    [cancelPendingAxisDrag, setExpression, setUseG, setGExpression, setAStr, setBStr, setAxis, setAxisOffset]
   );
 
   const handlePresetSelect = useCallback(
@@ -301,7 +291,7 @@ const ControlsPanel = memo(function ControlsPanel({
   return (
     <aside translate="no" className={containerClass}>
       {/* Header */}
-      <div className="p-3 md:p-2.5 border-b border-slate-200/80">
+      <div className="px-4 py-3 border-b border-slate-200/80">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
@@ -309,72 +299,37 @@ const ControlsPanel = memo(function ControlsPanel({
             </div>
             <div className="min-w-0">
               <h1 className="font-bold text-sm text-slate-800 tracking-tight truncate">
-                Panel de control
+                Panel de Control
               </h1>
               <p className="text-[11px] text-slate-500 truncate">
-                Define la región y el eje
+                Región y Eje de Revolución
               </p>
             </div>
           </div>
 
-          {onResetDefaults && (
-            <button
-              type="button"
-              onClick={handleResetDefaults}
-              title="Restablecer todos los controles y la cámara 3D a valores por defecto"
-              className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] md:min-h-[32px] px-3 md:px-2 py-2 md:py-1 text-xs md:text-[11px] font-medium flex items-center gap-1.5 shrink-0"
-            >
-              <RotateCcw className="w-3.5 h-3.5 md:w-3 md:h-3 text-blue-600" />
-              <span>Restablecer</span>
-            </button>
-          )}
-        </div>
-
-        {/* Tab Navigation (>= 44px touch height on mobile) */}
-        <div className="grid grid-cols-3 md:flex md:flex-wrap xl:flex-nowrap md:items-center gap-1.5 md:gap-1 mt-2 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80 text-xs md:text-[10.5px] 2xl:text-xs font-semibold">
-          {PANEL_TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className={`min-h-[44px] md:min-h-[34px] md:flex-auto flex items-center justify-center gap-1 md:gap-1 2xl:gap-1.5 py-2 md:py-1.5 px-1.5 md:px-1 2xl:px-2 rounded-lg transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer whitespace-nowrap min-w-0 ${
-                activeTab === id
-                  ? 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-600/25'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 md:w-3 md:h-3 2xl:w-3.5 2xl:h-3.5 shrink-0" />
-              <span className="whitespace-nowrap truncate md:overflow-visible md:text-clip">{label}</span>
-            </button>
-          ))}
         </div>
       </div>
-
       {/* Scrollable Content (con aislamiento de scroll para no mover el canvas) */}
       <div
-        className={`p-3 space-y-2.5 text-sm ${
+        className={`min-h-0 p-3 xl:p-4 space-y-2.5 text-sm ${
           isBottomSheet ? '' : 'flex-1 overflow-y-auto overscroll-contain touch-pan-y'
         }`}
       >
         {activeTab === 'parameters' && (
           <>
-            {/* Quick Presets */}
-            <div>
-              <label className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Ejemplos didácticos
-              </label>
-              <select
-                className="w-full min-h-[44px] md:min-h-0 md:h-9 bg-white border border-slate-200 rounded-xl md:rounded-lg px-3 py-2 md:py-1.5 text-base md:text-xs text-slate-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
-                aria-label="Ejemplos didácticos"
+            <div className="relative">
+              <Lightbulb size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-amber-500"/>
+              <select aria-label="Ejemplos didácticos"
+                className="min-h-11 w-full cursor-pointer truncate rounded-xl border border-blue-100 bg-blue-50/60 pl-8 pr-3 text-xs font-semibold text-blue-800 md:min-h-9"
                 value={preset}
                 onChange={handlePresetSelect}
               >
                 <option value="" disabled>
-                  Selecciona un ejemplo...
+                  Ejemplos didácticos
                 </option>
                 {PRESETS.map((p) => (
                   <option key={p.label} value={p.label} className="bg-white text-slate-800">
-                    {p.label}
+                    Ejemplos: {p.label}
                   </option>
                 ))}
               </select>
@@ -408,8 +363,7 @@ const ControlsPanel = memo(function ControlsPanel({
               <Toggle
                 checked={useG}
                 onChange={setUseG}
-                title="Región entre dos curvas (g(x))"
-                subtitle="Define la segunda frontera de la región."
+                title="Región entre dos curvas g(x)"
               />
               {useG && (
                 <div className="space-y-1.5 border-l-2 border-indigo-400/70 ml-1.5 pl-3">
@@ -467,7 +421,7 @@ const ControlsPanel = memo(function ControlsPanel({
             {/* Axis of Revolution */}
             <div className="space-y-2">
               <label className="text-xs text-slate-600 font-medium">
-                Eje de giro / revolución
+                Eje de giro
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -477,8 +431,9 @@ const ControlsPanel = memo(function ControlsPanel({
                   <button
                     key={id}
                     type="button"
+                    aria-pressed={displayedAxis === id}
                     onClick={() => handleAxisSelect(id)}
-                    className={`min-h-[44px] md:min-h-[36px] py-2 px-3 rounded-xl md:rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer ${
+                    className={`min-h-[44px] md:min-h-9 py-1 px-1 rounded-full border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer ${
                       displayedAxis === id
                         ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/25'
                         : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-blue-300'
@@ -525,33 +480,6 @@ const ControlsPanel = memo(function ControlsPanel({
               title="Mostrar elemento diferencial"
               subtitle={`Rectángulo 2D ⇄ ${diffName} 3D en x = xᵢ`}
             />
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-slate-600">
-                <span>
-                  Posición <span className="font-mono">xᵢ</span> en [a, b]
-                </span>
-                <span className={`font-mono font-bold tabular-nums ${showElement ? 'text-amber-600' : 'text-slate-500'}`}>
-                  {xi.toFixed(3)}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={rangeA}
-                max={rangeB}
-                step={(rangeB - rangeA) / 400 || 0.01}
-                aria-label="Posición del elemento diferencial"
-                value={xi}
-                disabled={!showElement}
-                onChange={(e) => { pulse(); setXi(e.target.valueAsNumber); }}
-                className="w-full accent-amber-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-              />
-              <p className="text-[11px] text-slate-500">
-                {showElement
-                  ? 'También puedes arrastrar sobre el plano 2D para mover el elemento.'
-                  : 'Activa el elemento diferencial para ajustar su posición.'}
-              </p>
-            </div>
 
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs text-slate-600">
@@ -750,6 +678,24 @@ const ControlsPanel = memo(function ControlsPanel({
 
 
       </div>
+        <div className="grid shrink-0 grid-cols-[1fr_1fr_.7fr] items-center gap-0.5 m-2 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80 text-xs md:text-[10px] xl:text-[11px] 2xl:text-xs font-semibold">
+          {PANEL_TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={activeTab === id}
+              onClick={() => setActiveTab(id)}
+              className={`min-h-[44px] md:min-h-[34px] md:flex-auto flex items-center justify-center gap-1 md:gap-1 2xl:gap-1.5 py-2 md:py-1.5 px-1.5 md:px-1 2xl:px-2 rounded-lg transition-all duration-150 active:scale-[0.97] transform-gpu cursor-pointer whitespace-nowrap min-w-0 ${
+                activeTab === id
+                  ? 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-600/25'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
+              }`}
+            >
+              <Icon className="size-3.5 shrink-0 md:hidden xl:block" />
+              <span className="whitespace-nowrap truncate ">{label}</span>
+            </button>
+          ))}
+        </div>
     </aside>
   );
 });

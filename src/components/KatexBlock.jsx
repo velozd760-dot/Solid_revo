@@ -8,6 +8,7 @@ import { sanitizeLatexVariable } from '../math/expressionTools';
  * y contenido en contenedores con scroll horizontal táctil para móviles).
  */
 const KatexBlock = memo(
+  /** @param {{tex?: string, math?: string, display?: boolean, scrollable?: boolean, className?: string}} props */
   function KatexBlock({ tex, math, display = true, scrollable = false, className = '' }) {
     const rawMath = tex ?? math ?? '';
 

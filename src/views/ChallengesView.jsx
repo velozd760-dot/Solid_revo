@@ -29,6 +29,19 @@ export default function ChallengesView({ onNavigate }) {
 
   const [step, setStep] = useState(0);
   const [completed, setCompleted] = useState([]);
+  const actions = useRef(null);
+  const selected = useRef(null);
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [mode]);
+
+  function restart() {
+    if (actions.current?.canLeave?.() === false) return;
+    if (mode === 'duel') return actions.current?.reset();
+    setAttempt(value => value + 1);
+    setCompleted(previous => previous.filter(index => index !== step));
+  }
+
   const practiceTop = useRef(null);
   useLayoutEffect(() => {
     practiceTop.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -37,6 +50,7 @@ export default function ChallengesView({ onNavigate }) {
   const unit = mode === 'integral' ? 'Reto' : 'Nivel';
 
   function openMode(id) {
+    if (id === mode || actions.current?.canLeave?.() === false) return;
     setMode(id);
     setStep(0);
     setCompleted([]);
@@ -45,12 +59,6 @@ export default function ChallengesView({ onNavigate }) {
   function complete() {
     setCompleted(previous => previous.includes(step) ? previous : [...previous, step]);
   }
-
-  if (mode === 'exam') return (
-    <Suspense fallback={<p role="status">Cargando evaluación…</p>}>
-      <SummativeEvaluation onBack={() => setMode(null)}/>
-    </Suspense>
-  );
 
   if (!mode) return (
     <div className="h-full overflow-y-auto">
@@ -77,23 +85,44 @@ export default function ChallengesView({ onNavigate }) {
   );
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      {mode !== 'duel' && <header className="sticky top-0 z-20 mx-auto flex w-full max-w-7xl items-center justify-between bg-slate-50 px-3 text-sm font-semibold text-blue-700">
-        <button autoFocus className="flex min-h-11 cursor-pointer items-center gap-1" onClick={() => setMode(null)}>
-          <ArrowLeft aria-hidden size={16} /> Volver a Desafíos
-        </button>
-          <button className="flex min-h-11 cursor-pointer items-center gap-1" onClick={() => {
-            setAttempt(value => value + 1);
-            setCompleted(previous => previous.filter(index => index !== step));
-          }}>
-            <RotateCcw aria-hidden size={16} /> Reiniciar
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 border-b border-slate-200/80 bg-white px-2 py-1 text-xs font-semibold text-slate-600 sm:gap-3 sm:px-4 xl:grid-cols-[1fr_auto_1fr] xl:px-6">
+        <div className="flex items-center gap-3">
+          <button aria-label="Volver a Desafíos" onClick={() => openMode(null)}
+            className="flex size-11 cursor-pointer items-center justify-center gap-1 rounded-lg hover:bg-blue-50 hover:text-blue-700 sm:h-8 sm:w-auto sm:px-2">
+            <ArrowLeft size={16}/><span className="hidden sm:inline">Volver</span>
           </button>
-      </header>}
+          <span className="hidden border-l border-slate-200 pl-4 text-sm font-bold text-slate-800 lg:inline">Desafíos</span>
+        </div>
+        <nav aria-label="Elegir desafío" className="mx-auto flex max-w-full min-w-0 gap-0.5 overflow-x-auto rounded-full border border-slate-200 bg-slate-100/90 p-0.5 shadow-inner [scrollbar-width:none]">
+          {modes.map(({ id, title, icon: Icon }, index) => (
+            <button key={id} ref={mode === id ? selected : null} aria-label={title} title={title}
+              aria-pressed={mode === id} onClick={() => openMode(id)}
+              className="flex min-h-9 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 text-[11px] transition-colors duration-200 hover:bg-white/50 hover:text-slate-900 aria-pressed:border-slate-200/80 aria-pressed:bg-white aria-pressed:font-semibold aria-pressed:text-[#0F35D6] aria-pressed:shadow-sm sm:gap-2 sm:px-3 sm:text-xs">
+              <Icon size={16}/>
+              <span className="hidden xl:inline">{title}</span>
+              <span className="hidden sm:inline xl:hidden">{['Duelo','Integral','Capas','Evaluación'][index]}</span>
+              {id === 'exam' && <span className="size-1.5 rounded-full bg-[#FACC15]"/>}
+            </button>
+          ))}
+        </nav>
+        <div className="flex items-center justify-end gap-3">
+          <span className={'hidden whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium lg:inline ' +
+            (mode === 'exam' ? 'border border-amber-200/70 bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600')}>
+            Modo: {modes.find(item => item.id === mode).status}
+          </span>
+          <button aria-label="Reiniciar" title="Reiniciar" onClick={restart}
+            className="flex size-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white shadow-2xs hover:border-blue-300 hover:text-blue-700 sm:h-8 sm:w-auto sm:px-3">
+            <RotateCcw size={15}/><span className="hidden sm:inline">Reiniciar</span>
+          </button>
+        </div>
+      </header>
+      <div key={mode} className="min-h-0 flex-1 overflow-y-auto">
       <Suspense fallback={<p role="status">Cargando desafío…</p>}>
-        {mode === 'duel'
-          ? <DuelGame onNavigate={onNavigate} onBack={() => setMode(null)} />
-          : <div ref={practiceTop} className="mx-auto w-full max-w-6xl scroll-mt-11 pb-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6">
+        {mode === 'exam' ? <SummativeEvaluation key={attempt} actionsRef={actions}/>
+          : mode === 'duel' ? <DuelGame onNavigate={onNavigate} actionsRef={actions}/>
+          : <div ref={practiceTop} className="mx-auto w-full max-w-7xl pt-4 pb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2 sm:px-6">
                 <h1 className="text-2xl font-bold tracking-tight text-blue-800">{modes.find(item => item.id === mode).title}</h1>
                 <nav aria-label={unit + ' de práctica'} className="flex gap-1">
                   {Array.from({ length: 6 }, (_, index) => (
@@ -122,6 +151,7 @@ export default function ChallengesView({ onNavigate }) {
               )}
             </div>}
       </Suspense>
+      </div>
     </div>
   );
 }

@@ -44,7 +44,6 @@ export const DEFAULT_SIMULATOR_STATE = Object.freeze({
   wireframe: false,
   opacity: 0.55,
   panelTab: 'parameters',
-  preset: '',
 });
 
 const DEFAULT_INTEGRAL_CONFIG = Object.freeze({
@@ -141,7 +140,6 @@ export function useSimulator(isActive = true, needsPlot = true) {
 
   // Sub-estado de UI del Panel de Control
   const [panelTab, setPanelTab] = useState(DEFAULT_SIMULATOR_STATE.panelTab);
-  const [preset, setPreset] = useState(DEFAULT_SIMULATOR_STATE.preset);
 
   // Referencia de cámara 3D por sesión del Cockpit (vuelve al valor por defecto al re-montar o resetear)
   const cameraStateRef = useRef(createDefaultCameraState());
@@ -306,7 +304,6 @@ export function useSimulator(isActive = true, needsPlot = true) {
     setWireframe(DEFAULT_SIMULATOR_STATE.wireframe);
     setOpacity(DEFAULT_SIMULATOR_STATE.opacity);
     setPanelTab(DEFAULT_SIMULATOR_STATE.panelTab);
-    setPreset(DEFAULT_SIMULATOR_STATE.preset);
     cameraStateRef.current = createDefaultCameraState();
     setCameraResetNonce((n) => n + 1);
   }, []);
@@ -341,7 +338,6 @@ export function useSimulator(isActive = true, needsPlot = true) {
     wireframe, setWireframe,
     opacity, setOpacity,
     panelTab, setPanelTab,
-    preset, setPreset,
     // cámara 3D + visibilidad + reset
     cameraStateRef,
     cameraResetNonce,

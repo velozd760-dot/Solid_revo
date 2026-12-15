@@ -24,7 +24,7 @@ export const PartitionDiagrams = memo(function PartitionDiagrams({ method, slice
           <path d='M24 142H297m-5-4 5 4-5 4M34 150V12m-4 5 4-5 4 5' fill='none' stroke='var(--theory-svg-axis)' />
           {slices.map(({ left, dx, radius, hole }, index) => (
             <rect key={index} x={plotX(left)} y={plotY(radius)} width={dx * 62} height={(radius - hole) * 37}
-              fill='var(--theory-svg-surface)' fillOpacity='.23' stroke='var(--theory-svg-line)' strokeOpacity='.68' strokeWidth='.65' />
+              fill={index===Math.floor(slices.length/2)?'#FACC15':'var(--theory-svg-surface)'} fillOpacity={index===Math.floor(slices.length/2)?.85:.23} stroke='var(--theory-svg-line)' strokeOpacity='.68' strokeWidth='.65' />
           ))}
           <path d={['M', plotX(0), plotY(outer(0)), 'L', plotX(end), plotY(outer(end))].join(' ')} stroke='var(--theory-svg-line)' strokeWidth='2' />
           {isWasher && <path d={['M', plotX(0), plotY(inner(0)), 'L', plotX(end), plotY(inner(end))].join(' ')} stroke='var(--theory-svg-gold)' strokeWidth='2' />}

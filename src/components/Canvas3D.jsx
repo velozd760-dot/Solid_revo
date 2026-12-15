@@ -17,7 +17,7 @@ import {
   createSweepCapGeometry,
 } from '../math/geometryGenerator';
 import InstancedSlices from './InstancedSlices';
-import { Rotate3D, Compass, Camera, AlertTriangle, Play, Pause } from 'lucide-react';
+import { RefreshCw, Compass, Camera, AlertTriangle, Play, Pause } from 'lucide-react';
 import { GLASS } from './GlassCard';
 import { detectSoftwareWebGL, useViewportMetrics } from '../hooks/useViewport';
 
@@ -626,6 +626,7 @@ const Canvas3D = memo(function Canvas3D({
   const cancelResetFnRef = useRef(null);
   const isRestoringRef = useRef(false);
   const [isTouchingCanvas, setIsTouchingCanvas] = useState(false);
+  const [continuous, setContinuous] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
@@ -797,11 +798,8 @@ const Canvas3D = memo(function Canvas3D({
     <div
       className={`${GLASS} relative flex w-full h-full min-h-0 flex-col overflow-hidden select-none overscroll-contain`}
     >
-      <header className="z-10 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200/80 bg-white/95 px-2.5 py-1.5">
-        <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 shadow-sm flex items-center gap-1.5">
-          <Rotate3D className="w-3.5 h-3.5 text-blue-600" /> Visor WebGL 3D
-        </span>
-        <div className="flex min-w-0 flex-1 basis-36 items-center gap-2">
+      <header aria-label="Visor interactivo 3D" className="absolute inset-x-2 top-2 z-10 flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <button type="button"
             aria-label={isPlaying ? 'Pausar giro angular' : 'Reproducir giro angular'}
             title={isPlaying ? 'Pausar giro angular' : 'Reproducir giro angular'}
@@ -827,27 +825,17 @@ const Canvas3D = memo(function Canvas3D({
             {Math.round(angleDeg)}°
           </output>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <button
-          type="button"
-          onClick={handleExportPng}
-          aria-label="Exportar captura PNG"
-          className="sim-uiverse-btn sim-uiverse-btn--amber min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs font-bold flex items-center justify-center gap-1.5"
-          title="Exportar captura limpia del visor 3D en formato PNG"
-        >
-          <Camera className="w-4 h-4 md:w-3.5 md:h-3.5" />
-          <span className="text-[11px] hidden sm:inline">Exportar PNG</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleResetCamera}
-          aria-label="Restablecer cámara"
-          className="sim-uiverse-btn sim-uiverse-btn--light min-h-[44px] min-w-[44px] md:min-h-[34px] md:min-w-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs flex items-center justify-center gap-1"
-          title="Restablecer posición de cámara"
-        >
-          <Compass className="w-4 h-4 md:w-3.5 md:h-3.5 text-blue-600" />
-          <span className="text-[11px] font-medium hidden sm:inline">Centrar</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-700 [&>button]:flex [&>button]:min-h-8 [&>button]:min-w-8 [&>button]:cursor-pointer [&>button]:items-center [&>button]:justify-center [&>button]:gap-1 [&>button]:rounded-lg [&>button]:px-1.5 [&>button:hover]:bg-blue-50">
+          <button type="button" onClick={handleExportPng} aria-label="Exportar PNG" title="Exportar PNG">
+            <Camera size={16}/><span className="hidden xl:inline">Exportar PNG</span>
+          </button>
+          <button type="button" onClick={handleResetCamera} aria-label="Centrar" title="Centrar cámara">
+            <Compass size={16}/><span className="hidden xl:inline">Centrar</span>
+          </button>
+          <button type="button" onClick={() => setContinuous(value => !value)} aria-pressed={continuous}
+            className="aria-pressed:bg-blue-100 aria-pressed:text-blue-700" aria-label="Giro continuo" title="Giro continuo de la cámara">
+            <RefreshCw size={15}/><span className="hidden xl:inline">Giro continuo</span>
+          </button>
         </div>
       </header>
 
@@ -855,16 +843,16 @@ const Canvas3D = memo(function Canvas3D({
       <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:left-3 z-10 flex flex-wrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 pointer-events-none text-[10px] font-medium text-slate-700 px-2.5 py-1.5 rounded-lg bg-white/90 border border-slate-200/80 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1">
-            <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: showRiemann ? COLORS.slice : COLORS.solid }} />
+            <i className="inline-block size-2 rounded-full" style={{ background: showRiemann ? COLORS.slice : COLORS.solid }} />
             {showRiemann ? 'Rebanadas de Riemann' : 'Sólido'}
           </span>
           <span className="flex items-center gap-1">
-            <i className="inline-block w-2.5 h-0.5" style={{ background: COLORS.axis }} /> Eje
+            <i className="inline-block size-2 rounded-full" style={{ background: COLORS.axis }} /> Eje
           </span>
           {showElement && (
             <span className="flex items-center gap-1 tabular-nums">
-              <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: COLORS.element }} />
-              {elementLabel} · x = {Number(safeElement.xSample ?? safeElement.xc ?? 0).toFixed(2)}
+              <i className="inline-block size-2 rounded-full" style={{ background: COLORS.element }} />
+              {elementLabel}
             </span>
           )}
         </div>
@@ -882,7 +870,7 @@ const Canvas3D = memo(function Canvas3D({
         </div>
       )}
 
-      <div className="relative min-h-0 w-full flex-1">
+      <div className="relative mt-10 mb-5 min-h-0 w-full flex-1">
         <Canvas
           frameloop={canRender ? 'demand' : 'never'}
           dpr={maxDpr}
@@ -901,6 +889,8 @@ const Canvas3D = memo(function Canvas3D({
             ref={controlsRef}
             makeDefault
             enabled={canRender}
+            autoRotate={continuous && canRender}
+            autoRotateSpeed={1.8}
             enableDamping={!isSoftwareGl}
             dampingFactor={isMobile ? 0.08 : 0.06}
             enableRotate={true}

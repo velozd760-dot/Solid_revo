@@ -60,10 +60,6 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     riemannStats: sim.riemannStats,
     showElement: sim.showElement,
     setShowElement: sim.setShowElement,
-    xi: sim.element.xc,
-    setXi: sim.moveElement,
-    rangeA: sim.a,
-    rangeB: sim.b,
     wireframe: sim.wireframe,
     setWireframe: sim.setWireframe,
     opacity: sim.opacity,
@@ -72,10 +68,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
     gStatus: sim.gParsed,
     activeTab: sim.panelTab,
     setActiveTab: sim.setPanelTab,
-    preset: sim.preset,
-    setPreset: sim.setPreset,
     onAxisDragChange: sim.setIsAdjustingAxis,
-    onResetDefaults: sim.resetSimulatorState,
   };
 
   const canvas2DProps = {
@@ -217,7 +210,7 @@ const SimulatorView = memo(function SimulatorView({ isActive = true }) {
   }
 
   return (
-    <div className="relative w-full h-full min-h-0 overflow-hidden p-2.5 grid grid-cols-[minmax(0,24%)_minmax(0,1fr)_minmax(0,27%)] gap-2.5 lg:grid-cols-[minmax(0,clamp(240px,23vw,320px))_minmax(0,1fr)_minmax(0,clamp(240px,25vw,340px))]">
+    <div className="relative w-full h-full min-h-0 overflow-hidden p-2.5 grid grid-cols-[minmax(200px,24fr)_minmax(0,48fr)_minmax(216px,28fr)] gap-2.5">
       {error}
       {/* 1. Panel de Control */}
       <div className="min-w-0 min-h-0 overflow-hidden">

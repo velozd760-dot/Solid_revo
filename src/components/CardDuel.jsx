@@ -12,7 +12,7 @@ import {
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Toaster, toast } from 'sonner';
-import { ArrowLeft, RotateCcw, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { extraBatches } from '../math/challengeBatches';
 import ProfileIllustration from './ProfileIllustration';
 import KatexBlock from './KatexBlock';
@@ -328,7 +328,7 @@ function Prompt({ subtitle }) {
   });
 }
 
-const CardDuel = memo(function CardDuel({ onNavigate, onBack }) {
+const CardDuel = memo(function CardDuel({ onNavigate, actionsRef }) {
   const confettiCanvasRef = useRef(null);
   const [round, setRound] = useState(() => deal(lastBatch()));
   const { index, groups, deck } = round;
@@ -454,9 +454,11 @@ const CardDuel = memo(function CardDuel({ onNavigate, onBack }) {
     });
   }, [index]);
 
+  React.useImperativeHandle(actionsRef, () => ({ reset: handleResetGame }), [handleResetGame]);
+
   return (
     <div
-      className="mx-auto w-full max-w-6xl px-3 pb-5 sm:px-6"
+      className="mx-auto w-full max-w-7xl px-3 pt-4 pb-5 sm:px-6"
     >
       {/* Lienzo de confeti */}
       <canvas
@@ -476,15 +478,7 @@ const CardDuel = memo(function CardDuel({ onNavigate, onBack }) {
           </div>
         </section>
       ) : <>
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-slate-50 text-sm font-semibold text-blue-700">
-        <button autoFocus className="flex min-h-11 cursor-pointer items-center gap-1" onClick={onBack}>
-          <ArrowLeft size={16}/> Volver a Desafíos
-        </button>
-        <button className="flex min-h-11 cursor-pointer items-center gap-1" onClick={handleResetGame}>
-          <RotateCcw size={16}/> Reiniciar
-        </button>
-      </header>
-      <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <h1 className="text-2xl font-bold tracking-tight text-blue-700">Duelo de cartas</h1>
         <nav aria-label="Retos del duelo" className="flex gap-1">
           {groups.map(({ groupId }, i) => {

@@ -1,12 +1,6 @@
 import React from 'react';
 
-/**
- * Estilo base para paneles del simulador en tema claro/azul suave:
- * fondo blanco translúcido bg-white/90, borde sutil border-slate-200/80,
- * y resplandor azul celeste/índigo al acercar el cursor.
- */
-export const GLASS =
-  'bg-white/90 backdrop-blur-xl rounded-2xl text-slate-800 border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06),0_12px_32px_-8px_rgba(37,99,235,0.08)] hover:border-blue-400/80 hover:shadow-[0_14px_40px_-8px_rgba(37,99,235,0.20),inset_0_1px_0_0_rgba(255,255,255,0.9)] hover:-translate-y-0.5 transform-gpu transition-all duration-300';
+export const GLASS = 'rounded-2xl border border-slate-100 bg-white text-slate-800 shadow-sm';
 
 /** Sub-tarjeta interna limpia dentro de un panel principal. */
 export const GLASS_INNER =

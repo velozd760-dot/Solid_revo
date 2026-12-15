@@ -49,7 +49,7 @@ function Region({ task, variable, method, lower, upper, outer, inner }) {
   const distances = [Math.abs(task.axis - task.low), Math.abs(task.axis - task.high(1))];
   const holeRadius = 50 * Math.min(...distances) / Math.max(...distances);
   return (
-    <svg viewBox="0 0 420 312" className="mx-auto w-full max-w-lg" role="img"
+    <svg viewBox="0 0 420 312" className="mx-auto w-full max-w-lg lg:max-h-[clamp(240px,calc(100dvh-440px),380px)]" role="img"
       aria-label={task.title + (variable ? variable === 'dx' ? ', corte vertical' : ', corte horizontal' : '') + (gap ? ', hueco incluido por error' : '')}>
       <g stroke="#e2e8f0">
         {[0,1,2,3,4].map(i => <path key={i} d={'M18 ' + (230-i*49) + 'h245 M' + (42+i*49) + ' 20v260'} />)}
@@ -119,7 +119,7 @@ export default function IntegralBuilderGame({ step, onComplete }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-3 pb-6 sm:px-6">
+    <section className="mx-auto w-full max-w-7xl px-3 pb-2 sm:px-6">
       <p className="mb-3 text-sm leading-relaxed text-slate-700">
         <strong>Reto {step + 1} · {task.title}.</strong> {task.dual ? 'Elige discos o casquillos.' : 'Usa cortes perpendiculares al eje.'} Gira la región <KatexBlock display={false} tex={task.region}/> alrededor de <KatexBlock display={false} tex={(task.vertical ? 'x=' : 'y=') + task.axis}/>.
       </p>

@@ -446,7 +446,7 @@ const Canvas2D = memo(function Canvas2D({
       ctx.fill();
       ctx.fillStyle = COLORS.elementText;
       ctx.textAlign = 'center';
-      const labelPrefix = showRiemann ? 'xᵢ*' : 'x';
+      const labelPrefix = showRiemann ? 'xᵢ*' : 'dx · x';
       badges.unshift({ text: `${labelPrefix} = ${xEval.toFixed(2)}`, color: COLORS.elementText, x: sx, y: 11 });
     }
 
@@ -537,7 +537,7 @@ const Canvas2D = memo(function Canvas2D({
   return (
     <div className={`${GLASS} relative w-full h-full flex flex-col overflow-hidden`}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2.5 pt-1.5">
-        <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 shadow-sm">
+        <span className="text-xs font-bold tracking-tight text-blue-800">
           Plano 2D: Región Generatriz R
         </span>
         <span className="rounded-full border border-rose-200 bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-rose-700 shadow-sm">
@@ -561,12 +561,13 @@ const Canvas2D = memo(function Canvas2D({
         <div className="flex items-center gap-2 sm:gap-3 px-3 py-1 min-h-[44px] md:min-h-0 md:py-1.5 border-t border-slate-200/80 bg-amber-50/50 text-[11px]">
           <MoveHorizontal className="w-4 h-4 md:w-3.5 md:h-3.5 text-amber-500 shrink-0" />
           <span className="text-slate-700 shrink-0 hidden sm:inline">
-            Posición del elemento <span className="font-mono text-amber-700 font-bold">x<sub>i</sub></span>
+            Posición dx
           </span>
           <span className="text-slate-700 shrink-0 sm:hidden font-mono font-bold text-amber-700">
-            x<sub>i</sub>
+            Posición dx
           </span>
           <input
+            aria-label="Posición del elemento diferencial"
             type="range"
             min={a}
             max={b}
@@ -576,7 +577,7 @@ const Canvas2D = memo(function Canvas2D({
             className="flex-1 min-w-0 accent-amber-500 cursor-pointer"
           />
           <span className="font-mono text-amber-700 font-bold w-14 text-right shrink-0 tabular-nums">
-            {Number(safeElement.xSample ?? safeElement.xc ?? 0).toFixed(3)}
+            {Number(safeElement.xc ?? 0).toFixed(3)}
           </span>
         </div>
       )}

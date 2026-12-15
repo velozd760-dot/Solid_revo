@@ -17,7 +17,7 @@ import {
   isSoundEnabled,
   setSoundEnabled as persistSoundEnabled,
 } from './utils/soundEngine';
-const SimulatorView = React.lazy(() => import('./views/SimulatorView'));
+const SimulationModes = React.lazy(() => import('./views/SimulationModes'));
 const TheoryView = React.lazy(() => import('./views/TheoryView'));
 const ChallengesView = React.lazy(() => import('./views/ChallengesView'));
 
@@ -58,7 +58,7 @@ export default function App() {
   // Navegación: 'landing' (Hero Zero-Scroll con Teoría destacado) | 'theory' | 'simulator' | 'challenges'
   const [activeTab, setActiveTab] = useState('landing');
   // Contador de sesión del Simulador: garantiza remontaje limpio desde DEFAULT_SIMULATOR_STATE al volver a entrar
-  const [simulatorSession, setSimulatorSession] = useState(0);
+  const [simulationMode, setSimulationMode] = useState(null);
   // Estado global de Pantalla Completa sincronizado con la Fullscreen API nativa
   const [isFullscreen, setIsFullscreen] = useState(false);
   // Estado global de sonido UI (persistido en localStorage)
@@ -94,10 +94,8 @@ export default function App() {
 
   const handleNavigate = useCallback(
     (tab) => {
+      if (tab === 'simulator') setSimulationMode(null);
       if (tab === activeTab) return;
-      if (tab === 'simulator') {
-        setSimulatorSession((n) => n + 1);
-      }
       setActiveTab(tab);
     },
     [activeTab]
@@ -122,6 +120,7 @@ export default function App() {
   const isSimulator = activeTab === 'simulator';
   const isChallenges = activeTab === 'challenges';
 
+
   return (
     <div
       translate="no"
@@ -136,7 +135,7 @@ export default function App() {
          ===================================================================== */}
       <header className="sticky top-0 lg:static flex-none z-50 h-[60px] lg:h-[76px] w-full bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 px-2 sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-4 border-b border-blue-500/40 shadow-md">
         {/* Identidad de marca y retorno al Hero de Inicio */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <div className="hidden min-w-0 flex-1 items-center gap-2 min-[440px]:flex sm:gap-3">
           <button
             type="button"
             onClick={() => handleNavigate('landing')}
@@ -165,7 +164,7 @@ export default function App() {
           <nav
             aria-label="Navegación principal"
             role="tablist"
-            className="bg-blue-950/35 backdrop-blur-md border border-white/25 p-0.5 sm:p-1 rounded-full inline-flex items-center gap-0.5 sm:gap-1.5 shadow-inner shrink-0"
+            className="bg-blue-950/35 backdrop-blur-md border border-white/25 p-0.5 sm:p-1 rounded-full inline-flex items-center gap-0.5 sm:gap-1.5 shadow-inner shrink-0 max-[359px]:[&>button]:min-w-9"
           >
             <button
               type="button"
@@ -195,13 +194,13 @@ export default function App() {
                   }
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className={isActive ? 'inline' : 'hidden sm:inline'}>{label}</span>
+                  <span className={isActive ? 'hidden min-[440px]:inline' : 'hidden sm:inline'}>{label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {(activeTab === 'theory' || activeTab === 'simulator' || activeTab === 'challenges') && (
+          {(activeTab === 'theory' || isSimulator || isChallenges) && (
             <>
               <button
                 type="button"
@@ -242,7 +241,7 @@ export default function App() {
          ===================================================================== */}
       <section
         className={`flex-1 min-h-0 w-full bg-blue-50/25 relative z-10 ${
-          isSimulator
+          isSimulator || activeTab === 'theory'
             ? 'overflow-hidden'
             : isChallenges
               ? 'overflow-y-auto lg:overflow-hidden'
@@ -251,13 +250,13 @@ export default function App() {
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={activeTab === 'simulator' ? `simulator-${simulatorSession}` : activeTab}
+            key={activeTab}
             variants={pageVariants}
             initial={isSimulator ? false : 'initial'}
             animate={isSimulator ? undefined : 'animate'}
             exit={isSimulator ? undefined : 'exit'}
             className={
-              isSimulator
+              isSimulator || activeTab === 'theory'
                 ? 'h-full w-full overflow-hidden'
                 : isChallenges
                   ? 'min-h-full lg:h-full w-full overflow-visible lg:overflow-hidden'
@@ -265,14 +264,17 @@ export default function App() {
             }
           >
             <React.Suspense fallback={<p role="status" className="p-4">Cargando vista…</p>}>
-              {activeTab === 'theory' && <TheoryView />}
+              {activeTab === 'theory' && <TheoryView onSimulate={() => {
+                handleNavigate('simulator');
+                setSimulationMode('analytic');
+              }} />}
               {activeTab === 'simulator' && (
-                <SimulatorView
-                  key={simulatorSession}
-                  isActive={activeTab === 'simulator'}
-                />
+                <SimulationModes mode={simulationMode} onChange={setSimulationMode}/>
               )}
-              {activeTab === 'challenges' && <ChallengesView onNavigate={handleNavigate} />}
+              {activeTab === 'challenges' && <ChallengesView onNavigate={tab => {
+                handleNavigate(tab);
+                if (tab === 'simulator') setSimulationMode('analytic');
+              }} />}
             </React.Suspense>
           </motion.div>
         </AnimatePresence>

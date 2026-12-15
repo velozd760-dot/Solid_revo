@@ -17,7 +17,7 @@ function Profile({ level, slices, lateral = false }) {
   return (
     <figure className="rounded-2xl border border-blue-100 bg-white p-3">
       <figcaption className="text-sm font-bold text-blue-800">{title}</figcaption>
-      <svg viewBox="0 0 408 210" className="mx-auto block w-full max-w-md" role="img"
+      <svg viewBox="0 0 408 210" className="mx-auto block w-full max-w-md lg:max-h-[clamp(135px,calc(50dvh-206px),230px)]" role="img"
         aria-label={title + ', ' + slices.length + (level.inner ? ' arandelas' : ' discos')}>
         <g stroke="#e2e8f0">
           {[0,1,2,3,4].map(x => <path key={x} d={'M' + plotX(x) + ' 10V192'}/>)}
@@ -68,7 +68,7 @@ export default function LayerBuilderGame({ step, onComplete }) {
   }
 
   return (
-    <section className="px-3 pb-4 sm:px-6">
+    <section className="px-3 pb-2 sm:px-6">
       <p className="mb-3 text-sm leading-relaxed text-slate-700">
         <strong>Nivel {step + 1} · {level.title}.</strong> Gira <KatexBlock display={false} tex={level.tex}/> alrededor del eje x en [0, 4].
         {' '}Logra un error de hasta <strong>{number(level.target)} %</strong> con un máximo de {level.budget} rebanadas.
@@ -83,7 +83,7 @@ export default function LayerBuilderGame({ step, onComplete }) {
             <strong className="text-amber-700">Ámbar</strong> · Muestreo
           </p>
         </div>
-        <div className="grid min-w-0 gap-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
+        <div className="grid min-w-0 gap-4 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm lg:gap-2 lg:p-3">
           <label className="font-semibold text-blue-950">
             Rebanadas <span className="float-right tabular-nums">{count} de {level.budget}</span>
             <input className="block h-11 w-full cursor-pointer accent-amber-500" type="range"
@@ -104,7 +104,7 @@ export default function LayerBuilderGame({ step, onComplete }) {
           <dl className="grid grid-cols-2 gap-2 tabular-nums" aria-live="polite">
             {[['Volumen exacto', number(level.exact) + ' u³'], ['Aproximación', number(current.volume) + ' u³'],
               ['Error relativo', number(current.error) + ' %'], ['Meta', '≤ ' + number(level.target) + ' %']].map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-blue-50 p-3">
+              <div key={label} className="rounded-xl bg-blue-50 p-3 lg:py-2">
                 <dt className="text-xs text-slate-600">{label}</dt>
                 <dd className="font-bold text-blue-900 sm:text-lg">{value}</dd>
               </div>

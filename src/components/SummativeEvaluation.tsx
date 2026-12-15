@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Clock } from 'lucide-react';
+import { type Ref, useImperativeHandle, useEffect, useRef, useState } from 'react';
+import { Clock } from 'lucide-react';
 import KatexBlock from './KatexBlock';
 
 const MAX_SCORE = 10;
@@ -100,7 +100,7 @@ type Result = { grade: Grade; id: string; hits: number };
 const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6';
 const primary = 'min-h-11 cursor-pointer rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-default disabled:bg-slate-200 disabled:text-slate-500';
 
-export default function SummativeEvaluation({ onBack }: { onBack: () => void }) {
+export default function SummativeEvaluation({ actionsRef }: { actionsRef: Ref<{ canLeave: () => boolean }> }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [start, setStart] = useState<number | null>(null);
@@ -161,22 +161,17 @@ export default function SummativeEvaluation({ onBack }: { onBack: () => void }) 
     void send(attempt);
   }
 
-  function back() {
-    if (start !== null && !result && !window.confirm('¿Salir y descartar las respuestas de este intento?')) return;
-    onBack();
-  }
+  useImperativeHandle(actionsRef, () => ({
+    canLeave: () => !sending.current && (start === null || !!result ||
+      window.confirm('¿Salir y descartar las respuestas de este intento?')),
+  }), [start, result]);
 
   return (
     <div ref={container} className="h-full overflow-y-auto bg-slate-50">
-      <div className="mx-auto max-w-6xl px-3 pb-6 sm:px-6">
-        <header className="flex items-center justify-between gap-2 text-sm font-semibold text-blue-700">
-          <button className="flex min-h-11 cursor-pointer items-center gap-1" onClick={back} disabled={status === 'sending'}>
-            <ArrowLeft size={16}/> Volver a Desafíos
-          </button>
-          {start !== null && !result && <span role="timer" className="flex items-center gap-2 tabular-nums"><Clock size={17}/>{clock(seconds).join(':')}</span>}
-        </header>
+      <div className="mx-auto max-w-7xl px-3 pt-4 pb-6 sm:px-6">
+        {start !== null && !result && <span role="timer" className="flex items-center justify-end gap-2 text-sm font-semibold tabular-nums text-blue-700"><Clock size={17}/>{clock(seconds).join(':')}</span>}
         {start === null ? (
-          <form className="mx-auto mt-4 grid max-w-xl gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          <form className="mx-auto grid max-w-xl gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
             onSubmit={event => { event.preventDefault(); if (ready) setStart(performance.now()); }}>
             <h1 className="text-2xl font-bold tracking-tight text-blue-700">Evaluación Sumativa · Sólidos de Revolución</h1>
             <p className="text-sm leading-relaxed text-slate-600">Responde cinco preguntas de selección múltiple. El cronómetro empieza al iniciar. Puedes revisar tus respuestas antes de finalizar y enviar tu nota sobre {MAX_SCORE}.</p>
